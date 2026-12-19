@@ -11,6 +11,7 @@ Tasks:
     "direction"  target y_up, prediction is a probability in (0, 1)
     "var1"       target y_var1, prediction is next-day variance
     "var5"       target y_var5, prediction is mean daily variance over 5 days
+    "relative"   target y_rel, P(stock's next-day return beats SPY's) (v2)
 """
 
 from __future__ import annotations
@@ -23,8 +24,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-TARGET = {"direction": "y_up", "var1": "y_var1", "var5": "y_var5"}
-HORIZON = {"direction": 1, "var1": 1, "var5": 5}
+TARGET = {"direction": "y_up", "var1": "y_var1", "var5": "y_var5", "relative": "y_rel"}
+HORIZON = {"direction": 1, "var1": 1, "var5": 5, "relative": 1}
+# Tasks whose prediction is a probability (scored with log loss and accuracy).
+PROB_TASKS = {"direction", "relative"}
 EPS = 1e-6
 
 

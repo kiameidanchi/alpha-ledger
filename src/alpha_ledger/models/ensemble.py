@@ -17,16 +17,16 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression, Ridge
 
-from alpha_ledger.models.base import clip_prob, clip_var
+from alpha_ledger.models.base import PROB_TASKS, clip_prob, clip_var
 
 # Constant predictors carry no information for a meta-model.
-SKIP = {"direction": {"always_up"}, "var1": set(), "var5": set()}
+SKIP = {"direction": {"always_up"}, "var1": set(), "var5": set(), "relative": {"coin_flip"}}
 
 
 def meta_features(task: str, wide: pd.DataFrame, regime: pd.Series | None) -> pd.DataFrame:
     """``wide``: index (date, ticker), one column per base model's prediction."""
     cols = [c for c in wide.columns if c not in SKIP[task]]
-    if task == "direction":
+    if task in PROB_TASKS:
         P = clip_prob(wide[cols].to_numpy())
         X = pd.DataFrame(np.log(P / (1 - P)), index=wide.index, columns=cols)
         reg = None if regime is None else regime.reindex(wide.index.get_level_values("date"))
@@ -46,7 +46,7 @@ class StackedEnsemble:
     def fit(self, X: pd.DataFrame, y: np.ndarray) -> StackedEnsemble:
         self.columns = list(X.columns)
         Xf = X.fillna(0.0)
-        if self.task == "direction":
+        if self.task in PROB_TASKS:
             self.meta = LogisticRegression(C=1.0, max_iter=500).fit(Xf, y.astype(int))
         else:
             ly = np.log(clip_var(y))
@@ -56,7 +56,7 @@ class StackedEnsemble:
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         Xf = X.reindex(columns=self.columns).fillna(0.0)
-        if self.task == "direction":
+        if self.task in PROB_TASKS:
             return clip_prob(self.meta.predict_proba(Xf)[:, 1])
         return clip_var(np.exp(self.meta.predict(Xf)) * self.smear)
 

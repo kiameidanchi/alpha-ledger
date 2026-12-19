@@ -3,7 +3,7 @@ name: Daily ledger
 # After every US session: score the last predictions, predict the next session,
 # and commit the new ledger rows before the next open. The commit timestamp is
 # the proof that each prediction was made before the outcome was known.
-# Predictions are committed first; news, charts and the /trades deploy follow,
+# Predictions are committed first; news, charts and the /trades data follow,
 # so nothing slow can ever delay the proof.
 on:
   schedule:
@@ -30,8 +30,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       HF_HOME: ~/.cache/huggingface
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,17 +98,15 @@ jobs:
         run: |
           uv run playwright install --with-deps chromium
           uv run python scripts/screenshot.py
-      - name: Build and deploy kiameidanchi.com/trades
-        if: steps.session.outputs.run == 'true' && env.CLOUDFLARE_API_TOKEN != ''
+      - name: Refresh the /trades data
+        if: steps.session.outputs.run == 'true'
         continue-on-error: true
-        run: |
-          uv run alpha-ledger trades-build --data cache
-          npx --yes wrangler@4 deploy --config trades/wrangler.jsonc
+        run: uv run alpha-ledger trades-build --data cache
       - name: Commit scores and dashboard
         if: steps.session.outputs.run == 'true'
         run: |
           uv run alpha-ledger verify-ledger
-          git add ledger site/data README.md results/figures
+          git add ledger site/data site/trades-data README.md results/figures
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           git commit -m "[ledger] scores, news and dashboard update"
           for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done

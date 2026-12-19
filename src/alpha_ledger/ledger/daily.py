@@ -55,7 +55,7 @@ SCORE_COLS = [
     "loss",
     "hit",
 ]
-HORIZON = {"direction": 1, "var1": 1, "var5": 5}
+from alpha_ledger.models.base import HORIZON, PROB_TASKS, TARGET  # noqa: E402
 
 
 def latest_closed_session(now_utc: datetime, buffer_min: int = 15) -> pd.Timestamp:
@@ -97,21 +97,20 @@ def score_pending(panel: pd.DataFrame, cfg: Config, now: datetime, shadow: bool 
     preds = preds[pd.to_datetime(preds["target_end"]) <= last_data]
     if preds.empty:
         return 0
-    lab = panel[["date", "ticker", "y_up", "y_var1", "y_var5"]].copy()
+    lab = panel[["date", "ticker", *TARGET.values()]].copy()
     lab["as_of"] = lab["date"].dt.strftime("%Y-%m-%d")
     preds = preds.merge(lab.drop(columns="date"), on=["as_of", "ticker"], how="left")
     rows = []
     stamp = now.isoformat(timespec="seconds")
     for _, r in preds.iterrows():
         p = float(r["pred"])
-        if r["task"] == "direction":
-            y = r["y_up"]
+        y = r[TARGET[r["task"]]]
+        if r["task"] in PROB_TASKS:
             if pd.isna(y):
                 continue
             loss = float(M.direction_losses(np.array([y]), np.array([p]))["logloss"][0])
             hit = int((p > 0.5) == (y == 1))
         else:
-            y = r["y_var1"] if r["task"] == "var1" else r["y_var5"]
             if pd.isna(y):
                 continue
             loss = float(M.vol_losses(np.array([y]), np.array([p]))["qlike"][0])
@@ -134,15 +133,35 @@ def predict_and_append(panel: pd.DataFrame, cfg: Config, as_of: pd.Timestamp, no
     from alpha_ledger.ledger.live import load_latest_bundle, predict_day
 
     pred_path = cfg.path(cfg["ledger"]["predictions_file"])
-    existing = pd.DataFrame(store.read(pred_path))
+    shadow_path = cfg.path(cfg["ledger"]["shadow_predictions_file"])
     day = as_of.strftime("%Y-%m-%d")
-    if not existing.empty and (existing["as_of"] == day).any():
-        log.info("predictions for %s already in the ledger", day)
+    # Rows already published for this session are never re-written. A model
+    # that joins mid-evening (a new version) still gets its rows, as long as
+    # the session hasn't opened yet.
+    existing = pd.concat(
+        [pd.DataFrame(store.read(pred_path)), pd.DataFrame(store.read(shadow_path))],
+        ignore_index=True,
+    )
+    done = set()
+    if not existing.empty:
+        e = existing[existing["as_of"] == day]
+        done = set(zip(e["task"], e["model"], e["version"], e["ticker"], strict=True))
+    target_open = cal.session_open_utc(cal.next_session(as_of))
+    if pd.Timestamp(now) >= target_open:
+        log.info("the session after %s has opened; no new predictions for it", day)
         return 0
     if panel["date"].max() < as_of:
         raise RuntimeError(f"data ends {panel['date'].max().date()}, expected {day}")
     bundle = load_latest_bundle(cfg.path("models/live"))
     preds = predict_day(bundle, panel, as_of)
+    if done:
+        key = list(
+            zip(preds["task"], preds["model"], preds["version"], preds["ticker"], strict=True)
+        )
+        preds = preds[[k not in done for k in key]]
+        if preds.empty:
+            log.info("predictions for %s already in the ledger", day)
+            return 0
     allowed = live_models(cfg.path(cfg["ledger"]["versions_file"]))
     is_live = np.array(
         [
@@ -171,15 +190,14 @@ def predict_and_append(panel: pd.DataFrame, cfg: Config, as_of: pd.Timestamp, no
         ]
 
     n = store.append(pred_path, rows_of(preds[is_live]), PRED_COLS)
-    store.append(
-        cfg.path(cfg["ledger"]["shadow_predictions_file"]), rows_of(preds[~is_live]), PRED_COLS
-    )
+    store.append(shadow_path, rows_of(preds[~is_live]), PRED_COLS)
     regime_path = cfg.path("ledger/regime.csv")
-    store.append(
-        regime_path,
-        [{"as_of": day, "regime_high": float(preds["regime_high"].iloc[0])}],
-        ["as_of", "regime_high"],
-    )
+    if day not in {r["as_of"] for r in store.read(regime_path)}:
+        store.append(
+            regime_path,
+            [{"as_of": day, "regime_high": float(preds["regime_high"].iloc[0])}],
+            ["as_of", "regime_high"],
+        )
     return n
 
 

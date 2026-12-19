@@ -12,20 +12,23 @@ import pandas as pd
 
 from alpha_ledger.config import Config, load_config
 from alpha_ledger.ledger import store
+from alpha_ledger.models.base import PROB_TASKS
 from alpha_ledger.portfolio.sim import PortfolioConfig, simulate
 from alpha_ledger.report.backtest_outputs import _dump
 from alpha_ledger.report.charts import line_chart, picture_tag
 
 START, END = "<!-- SCOREBOARD:START -->", "<!-- SCOREBOARD:END -->"
 BADGE_START, BADGE_END = "<!-- LEDGER-BADGE:START -->", "<!-- LEDGER-BADGE:END -->"
-REFERENCE = {"direction": "momentum", "var1": "garch11", "var5": "garch11"}
+REFERENCE = {"direction": "momentum", "var1": "garch11", "var5": "garch11", "relative": "coin_flip"}
 TASK_LABEL = {
     "direction": "Next-day direction",
     "var1": "Next-day volatility",
     "var5": "5-day volatility",
+    "relative": "Beats the market (v2)",
 }
 NICE = {
     "always_up": "Always up",
+    "coin_flip": "Coin flip",
     "hist_up_rate": "Historical up-rate",
     "momentum": "Momentum",
     "logistic_l2": "Logistic (L2)",
@@ -72,7 +75,7 @@ def live_scoreboard(scores: pd.DataFrame) -> pd.DataFrame:
             "loss": g["loss"].mean(),
             "ref_loss": both["loss_ref"].mean() if len(both) else np.nan,
         }
-        if task == "direction":
+        if task in PROB_TASKS:
             row["accuracy"] = g["hit"].mean()
             row["ref_accuracy"] = both["hit_ref"].mean() if len(both) else np.nan
         rows.append(row)
@@ -104,7 +107,7 @@ def _fmt_pct(x: float, digits: int = 1) -> str:
 
 
 def _score_cells(task: str, r, b: dict) -> tuple[str, str, str]:
-    if task == "direction":
+    if task in PROB_TASKS:
         live = _fmt_pct(r["accuracy"]) if r is not None else "pending"
         ref = _fmt_pct(r["ref_accuracy"]) if r is not None else "pending"
         return live, ref, _fmt_pct(b.get("accuracy", np.nan))
@@ -135,7 +138,7 @@ def scoreboard_markdown(
     ]
     bt_rows = {(t, r["model"]): r for t, rows in bt.get("tasks", {}).items() for r in rows}
     status = {(m["task"], m["model"]): m["status"] for m in versions.get("models", [])}
-    unit = {"direction": "accuracy", "var1": "QLIKE", "var5": "QLIKE"}
+    unit = {"direction": "accuracy", "var1": "QLIKE", "var5": "QLIKE", "relative": "accuracy"}
     for task in TASK_LABEL:
         sel = (
             board[(board["task"] == task) & (board["model"] == "ensemble")] if len(board) else board

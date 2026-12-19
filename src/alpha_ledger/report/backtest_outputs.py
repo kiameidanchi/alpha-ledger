@@ -80,7 +80,7 @@ def write(preds: pd.DataFrame, prices: pd.DataFrame, cfg: Config | None = None) 
 
     # The ensemble's out-of-sample predictions, kept in the repo for the /trades
     # page's history and for anyone who wants to check the backtest.
-    ens = preds[(preds["model"] == "ensemble") & preds["task"].isin(["direction", "var1"])]
+    ens = preds[preds["model"] == "ensemble"]
     ens[["date", "ticker", "model", "task", "pred"]].astype({"pred": "float32"}).to_parquet(
         out / "ensemble_predictions.parquet", index=False
     )

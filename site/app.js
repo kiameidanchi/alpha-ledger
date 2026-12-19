@@ -5,13 +5,14 @@
   const TICKERS = ["SPY", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "BRK-B", "JPM", "V",
     "UNH", "XOM", "JNJ", "PG", "MA", "HD", "COST", "AVGO", "LLY", "NFLX"];
   const NICE = {
-    always_up: "Always up", hist_up_rate: "Historical up-rate", momentum: "Momentum",
+    always_up: "Always up", coin_flip: "Coin flip", hist_up_rate: "Historical up-rate", momentum: "Momentum",
     logistic_l2: "Logistic (L2)", lgbm_direction: "LightGBM", ensemble: "Ensemble",
     yesterday_vol: "Yesterday's vol", ewma_vol: "EWMA", garch11: "GARCH(1,1)", gjr_garch: "GJR-GARCH",
     egarch: "EGARCH", har_rv: "HAR-RV", ridge_logvar: "Ridge", lgbm_logvar: "LightGBM",
     lstm: "LSTM", tcn: "TCN", transformer: "Transformer",
   };
-  const TASK = { direction: "Direction", var1: "Volatility, 1 day", var5: "Volatility, 5 days" };
+  const TASK = { direction: "Direction", relative: "Beats SPY", var1: "Volatility, 1 day", var5: "Volatility, 5 days" };
+  const isProb = (t) => t === "direction" || t === "relative";
   const state = { ticker: "SPY", period: "backtest", pf: "backtest", charts: {}, cache: {} };
 
   const $ = (id) => document.getElementById(id);
@@ -177,7 +178,7 @@
     if (!live.length) { $("board").innerHTML = head + `<tbody><tr><td colspan="7">No models registered yet.</td></tr></tbody>`; return; }
     const body = live.map((m) => {
       const r = rows.find((x) => x.task === m.task && x.model === m.model && String(x.version) === String(m.version));
-      const dir = m.task === "direction";
+      const dir = isProb(m.task);
       const liveV = r ? (dir ? pct(r.accuracy) : num(r.loss)) : "pending";
       const refV = r ? (dir ? pct(r.ref_accuracy) : num(r.ref_loss)) : "pending";
       let cls = "";
@@ -239,7 +240,7 @@
     const ms = versions?.models || [];
     const head = `<thead><tr><th>Status</th><th>Task</th><th>Model</th><th>Since</th><th class="num">Backtest score</th><th class="num">vs reference</th><th class="num">DM p</th></tr></thead>`;
     const body = ms.map((m) => {
-      const dir = m.task === "direction";
+      const dir = isProb(m.task);
       const st = m.family === "baseline" ? "base" : m.status;
       const label = st === "base" ? "baseline" : st;
       const score = dir ? pct(m.backtest?.accuracy) : `QLIKE ${num(m.backtest?.qlike)}`;

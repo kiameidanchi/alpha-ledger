@@ -129,17 +129,19 @@ def predict_day(bundle: dict, panel: pd.DataFrame, as_of: pd.Timestamp) -> pd.Da
     test["garch_fc"] = V.garch_feature(hist, test, bundle["train_end"], g["window"], g["dist"])
     ctx = FitContext(panel=hist, train_end=bundle["train_end"], test_end=as_of)
     rows = []
+    bench = "SPY"
     for task, ms in bundle["models"].items():
+        te = test[test["ticker"] != bench] if task == "relative" else test
         for m in ms:
             rows.append(
                 pd.DataFrame(
                     {
-                        "ticker": test["ticker"].to_numpy(),
+                        "ticker": te["ticker"].to_numpy(),
                         "task": task,
                         "model": m.name,
                         "version": m.version,
                         "family": m.family,
-                        "pred": m.predict(test, ctx),
+                        "pred": m.predict(te, ctx),
                     }
                 )
             )

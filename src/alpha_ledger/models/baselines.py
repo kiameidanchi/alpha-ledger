@@ -36,9 +36,12 @@ class HistoricalUpRate(Model):
 
     name, family = "hist_up_rate", "baseline"
 
+    def __init__(self, task: str = "direction"):
+        self.task = task
+
     def fit(self, train, ctx):
-        self.rate = train.groupby("ticker")["y_up"].mean()
-        self.pooled = float(train["y_up"].mean())
+        self.rate = train.groupby("ticker")[self.target].mean()
+        self.pooled = float(train[self.target].mean())
 
     def predict(self, test, ctx):
         return clip_prob(test["ticker"].map(self.rate).fillna(self.pooled).to_numpy())
@@ -50,17 +53,17 @@ class Momentum(Model):
 
     name, family = "momentum", "baseline"
 
-    def __init__(self, window: int = 21):
-        self.window = window
-        self.col = f"ret_{window}"
+    def __init__(self, window: int = 21, task: str = "direction", col: str | None = None):
+        self.window, self.task = window, task
+        self.col = col or f"ret_{window}"
 
     def settings(self):
         return {"window": self.window}
 
     def fit(self, train, ctx):
         up = train[self.col] > 0
-        self.p_pos = float(train.loc[up, "y_up"].mean())
-        self.p_neg = float(train.loc[~up, "y_up"].mean())
+        self.p_pos = float(train.loc[up, self.target].mean())
+        self.p_neg = float(train.loc[~up, self.target].mean())
 
     def predict(self, test, ctx):
         return clip_prob(np.where(test[self.col] > 0, self.p_pos, self.p_neg))
@@ -102,6 +105,27 @@ class EWMAVol(_ScaledVol):
 
 def direction_baselines() -> list[Model]:
     return [AlwaysUp(), HistoricalUpRate(), Momentum(21)]
+
+
+class CoinFlip(Model):
+    """Exactly 50%: for the relative task, half the stocks beat the market."""
+
+    name, family, task = "coin_flip", "baseline", "relative"
+
+    def fit(self, train, ctx):
+        pass
+
+    def predict(self, test, ctx):
+        return np.full(len(test), 0.5)
+
+
+def relative_baselines() -> list[Model]:
+    """v2 task. Relative momentum: did the stock beat the market over 21 days?"""
+    return [
+        CoinFlip(),
+        HistoricalUpRate("relative"),
+        Momentum(21, task="relative", col="rel_ret_21"),
+    ]
 
 
 def vol_baselines(task: str) -> list[Model]:

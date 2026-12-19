@@ -21,7 +21,7 @@ from alpha_ledger.config import Config, load_config
 from alpha_ledger.features.build import build_features, feature_columns
 from alpha_ledger.features.labels import add_labels
 from alpha_ledger.models.base import TARGET, FitContext, Model
-from alpha_ledger.models.baselines import direction_baselines, vol_baselines
+from alpha_ledger.models.baselines import direction_baselines, relative_baselines, vol_baselines
 from alpha_ledger.models.ensemble import StackedEnsemble, meta_features
 from alpha_ledger.models.ml import ml_models
 from alpha_ledger.models.regime import RegimeHMM
@@ -29,7 +29,7 @@ from alpha_ledger.models.volatility import garch_feature, vol_models
 from alpha_ledger.validation.splits import Fold, walk_forward
 
 log = logging.getLogger(__name__)
-TASKS = ("direction", "var1", "var5")
+TASKS = ("direction", "var1", "var5", "relative")
 
 
 def prepare_panel(
@@ -49,6 +49,8 @@ def default_models(cfg: Config, features: list[str]) -> dict[str, list[Model]]:
     out["direction"] += ml_models("direction", features, cfg)
     for task in ("var1", "var5"):
         out[task] = vol_baselines(task) + vol_models(task, cfg) + ml_models(task, features, cfg)
+    # v2: which stocks beat the market tomorrow.
+    out["relative"] = relative_baselines() + ml_models("relative", features, cfg)
     return out
 
 
@@ -158,14 +160,16 @@ def run_base_models(
 
         for task, ms in models.items():
             tr = train.dropna(subset=[TARGET[task]])
+            # The relative task compares stocks with SPY, so SPY itself is skipped.
+            te = test[test["ticker"] != bench] if task == "relative" else test
             for m in ms:
                 m.fit(tr, ctx)
-                pred = m.predict(test, ctx)
+                pred = m.predict(te, ctx)
                 fold_records.append(
                     pd.DataFrame(
                         {
-                            "date": test["date"].to_numpy(),
-                            "ticker": test["ticker"].to_numpy(),
+                            "date": te["date"].to_numpy(),
+                            "ticker": te["ticker"].to_numpy(),
                             "model": m.name,
                             "version": m.version,
                             "task": task,
@@ -243,8 +247,8 @@ def run_ensemble(
 def attach_labels(preds: pd.DataFrame, panel: pd.DataFrame) -> pd.DataFrame:
     lab = panel[["date", "ticker", *TARGET.values()]]
     out = preds.merge(lab, on=["date", "ticker"], how="left")
-    out["y"] = np.select(
-        [out["task"] == "direction", out["task"] == "var1", out["task"] == "var5"],
-        [out["y_up"], out["y_var1"], out["y_var5"]],
-    )
+    out["y"] = np.nan
+    for task, col in TARGET.items():
+        sel = out["task"] == task
+        out.loc[sel, "y"] = out.loc[sel, col]
     return out.drop(columns=list(TARGET.values()))

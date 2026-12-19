@@ -23,7 +23,7 @@ from alpha_ledger.config import Config, load_config
 from alpha_ledger.data.store import load_dataset
 from alpha_ledger.validation import backtest as B
 from alpha_ledger.validation import registry
-from alpha_ledger.validation.evaluate import by_year, evaluate_task, passes_gate
+from alpha_ledger.validation.evaluate import by_year, evaluate_task, passes_gate, ranking_metrics
 
 log = logging.getLogger(__name__)
 
@@ -42,26 +42,40 @@ def run(
     cfg: Config | None = None,
     end: str | None = None,
     max_folds: int | None = None,
+    tasks: list[str] | None = None,
 ) -> dict:
+    """With ``tasks``, only those tasks' models are run, and their predictions
+    are combined with the stored predictions of the other tasks (used to add
+    the v2 relative task without re-running everything)."""
     cfg = cfg or load_config()
     prices, macro, label = load_dataset(source, cfg)
     log.info("data: %s (%d price rows)", label, len(prices))
     panel = B.prepare_panel(prices, macro, cfg)
     feats = B.model_features(panel)
-    models = B.default_models(cfg, feats)
+    all_models = B.default_models(cfg, feats)
+    models = {t: ms for t, ms in all_models.items() if tasks is None or t in tasks}
     folds = B.folds_for(panel, cfg, end=end)
     if max_folds:
         folds = folds[:max_folds]
     ckpt = cfg.path("artifacts/backtest/checkpoints") / label.replace(":", "-")
+    if tasks is not None:
+        ckpt = ckpt.with_name(ckpt.name + "-" + "-".join(sorted(tasks)))
     preds, regime = B.run_base_models(panel, models, cfg, folds, checkpoint=ckpt)
+    if tasks is not None:
+        art0 = cfg.path("artifacts/backtest")
+        old = pd.read_parquet(art0 / "predictions.parquet")
+        old = old[(old["model"] != "ensemble") & ~old["task"].isin(tasks)].drop(columns="y")
+        preds = pd.concat([old, preds], ignore_index=True)
+        regime = pd.read_parquet(art0 / "regime.parquet")["regime_high"]
     ens = B.run_ensemble(
         preds, regime, panel, cfg, folds, min_days=int(cfg["validation"]["ensemble_min_days"])
     )
     allp = B.attach_labels(pd.concat([preds, ens], ignore_index=True), panel)
 
     art = cfg.path("artifacts/backtest")
-    allp.to_parquet(art / "predictions.parquet", index=False)
-    regime.rename("regime_high").to_frame().to_parquet(art / "regime.parquet")
+    if not max_folds:
+        allp.to_parquet(art / "predictions.parquet", index=False)
+        regime.rename("regime_high").to_frame().to_parquet(art / "regime.parquet")
 
     # Smoke runs (a few folds) are plumbing checks, not experiments: they go to
     # artifacts/ only and are not recorded in the registry.
@@ -69,10 +83,12 @@ def run(
     out.mkdir(parents=True, exist_ok=True)
     gate = cfg["gate"]
     tables, summary = {}, {"tasks": {}}
-    descriptions = {f"{t}:{m.name}": m.describe() for t, ms in models.items() for m in ms}
+    descriptions = {f"{t}:{m.name}": m.describe() for t, ms in all_models.items() for m in ms}
     for task in B.TASKS:
         tbl = evaluate_task(allp, task)
         tbl["passes_gate"] = [passes_gate(r, task, gate) for _, r in tbl.iterrows()]
+        if task == "relative":
+            tbl = tbl.join(ranking_metrics(allp, panel))
         tables[task] = tbl
         tbl.to_csv(out / f"{task}.csv", float_format="%.6g")
         by_year(allp, task).to_csv(out / f"by_year_{task}.csv", index=False, float_format="%.6g")
@@ -95,6 +111,11 @@ def run(
     if not max_folds:
         registry.append(
             cfg.path("results/registry.jsonl"),
-            registry.make_entries(run_id, label, descriptions, tables),
+            registry.make_entries(
+                run_id,
+                label,
+                descriptions,
+                {t: v for t, v in tables.items() if tasks is None or t in tasks},
+            ),
         )
     return summary

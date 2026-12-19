@@ -34,7 +34,8 @@ def _cmd_sample(args: argparse.Namespace) -> None:
 def _cmd_backtest(args: argparse.Namespace) -> None:
     from alpha_ledger.report.run_backtest import run
 
-    s = run(source=args.data, end=args.end, max_folds=args.max_folds)
+    tasks = args.tasks.split(",") if args.tasks else None
+    s = run(source=args.data, end=args.end, max_folds=args.max_folds, tasks=tasks)
     print(f"backtest {s['run_id']}: {s['first_test']}..{s['last_test']}, {s['n_folds']} folds")
 
 
@@ -209,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data", default="auto", help="'auto', 'sample', 'cache' or a snapshot label")
     p.add_argument("--end", default=None, help="last test date")
     p.add_argument("--max-folds", type=int, default=None, help="stop early (smoke tests)")
+    p.add_argument("--tasks", default=None, help="only run these tasks, e.g. 'relative'")
     p.set_defaults(func=_cmd_backtest)
 
     p = sub.add_parser("outputs", help="portfolio, charts and dashboard history from a backtest")

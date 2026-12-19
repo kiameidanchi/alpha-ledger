@@ -10,7 +10,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-NICE_TASK = {"direction": "direction", "var1": "next-day volatility", "var5": "5-day volatility"}
+NICE_TASK = {
+    "direction": "direction",
+    "var1": "next-day volatility",
+    "var5": "5-day volatility",
+    "relative": "beats the market",
+}
 KEEP_METRICS = [
     "accuracy",
     "logloss",

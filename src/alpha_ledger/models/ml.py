@@ -19,7 +19,7 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from alpha_ledger.models.base import FitContext, Model, clip_prob, clip_var
+from alpha_ledger.models.base import PROB_TASKS, FitContext, Model, clip_prob, clip_var
 from alpha_ledger.validation.splits import purged_kfold
 
 # Calendar codes are categorical; trees can use them, linear models should not.
@@ -66,7 +66,7 @@ class _Tuned(Model):
         raise NotImplementedError
 
     def _score(self, y: np.ndarray, pred: np.ndarray) -> float:
-        return log_loss(y, pred) if self.task == "direction" else qlike(y, pred)
+        return log_loss(y, pred) if self.task in PROB_TASKS else qlike(y, pred)
 
     def _tune(self, train: pd.DataFrame) -> dict:
         if len(self.grid) == 1:
@@ -176,7 +176,7 @@ def ml_models(task: str, features: list[str], cfg) -> list[Model]:
     cv = {"k": v["inner_folds"], "purge": v["purge_days"], "embargo": v["embargo_days"]}
     seed = cfg.seed
     linear = [f for f in features if f not in LINEAR_EXCLUDE]
-    if task == "direction":
+    if task in PROB_TASKS:
         return [
             Logistic(task, linear, [{"C": c} for c in m["logistic"]["C_grid"]], cv, seed),
             LGBMDirection(

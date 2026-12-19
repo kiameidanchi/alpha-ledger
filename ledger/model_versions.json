@@ -533,12 +533,154 @@
         "n_days": 3443,
         "reference": "garch11"
       }
+    },
+    {
+      "task": "relative",
+      "model": "ensemble",
+      "version": "1",
+      "family": "ensemble",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T182910Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5046997389,
+        "logloss": 0.6930189378,
+        "auc": 0.5077052712,
+        "logloss_ratio": 0.9998149848,
+        "dm_stat": -1.2558902673,
+        "dm_p": 0.2092408997,
+        "n_days": 3447,
+        "reference": "coin_flip"
+      }
+    },
+    {
+      "task": "relative",
+      "model": "coin_flip",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T182910Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.4979692486,
+        "logloss": 0.6931471806,
+        "auc": 0.5,
+        "logloss_ratio": 1.0,
+        "dm_stat": 0.0,
+        "dm_p": 1.0,
+        "n_days": 3447,
+        "reference": "coin_flip"
+      }
+    },
+    {
+      "task": "relative",
+      "model": "hist_up_rate",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T182910Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5065274151,
+        "logloss": 0.6931748159,
+        "auc": 0.5076369972,
+        "logloss_ratio": 1.0000398693,
+        "dm_stat": 0.2202591585,
+        "dm_p": 0.8256823732,
+        "n_days": 3447,
+        "reference": "coin_flip"
+      }
+    },
+    {
+      "task": "relative",
+      "model": "momentum",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T182910Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.4971279373,
+        "logloss": 0.69320408,
+        "auc": 0.4956660417,
+        "logloss_ratio": 1.0000820886,
+        "dm_stat": 2.2310157926,
+        "dm_p": 0.0257441883,
+        "n_days": 3447,
+        "reference": "coin_flip"
+      }
+    },
+    {
+      "task": "relative",
+      "model": "logistic_l2",
+      "version": "1",
+      "family": "classic_ml",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T182910Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5069480708,
+        "logloss": 0.6932281919,
+        "auc": 0.5087838284,
+        "logloss_ratio": 1.0001168746,
+        "dm_stat": 0.5182302906,
+        "dm_p": 0.6043308738,
+        "n_days": 3447,
+        "reference": "coin_flip"
+      }
+    },
+    {
+      "task": "relative",
+      "model": "lgbm_direction",
+      "version": "1",
+      "family": "classic_ml",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T182910Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5053089643,
+        "logloss": 0.6937649482,
+        "auc": 0.509425073,
+        "logloss_ratio": 1.0008912503,
+        "dm_stat": 2.3741037987,
+        "dm_p": 0.0176460919,
+        "n_days": 3447,
+        "reference": "coin_flip"
+      }
     }
   ],
   "changelog": [
     {
       "date": "2026-12-21",
       "text": "live: ensemble v1 (next-day volatility), lgbm_logvar v1 (next-day volatility), ridge_logvar v1 (next-day volatility), egarch v1 (next-day volatility), garch11 v1 (next-day volatility), ensemble v1 (5-day volatility), lgbm_logvar v1 (5-day volatility), ridge_logvar v1 (5-day volatility), garch11 v1 (5-day volatility); rejected by the gate: ensemble v1 (direction), logistic_l2 v1 (direction), lgbm_direction v1 (direction), har_rv v1 (next-day volatility), gjr_garch v1 (next-day volatility), har_rv v1 (5-day volatility), egarch v1 (5-day volatility), gjr_garch v1 (5-day volatility)"
+    },
+    {
+      "date": "2026-12-21",
+      "text": "rejected by the gate: ensemble v1 (beats the market), logistic_l2 v1 (beats the market), lgbm_direction v1 (beats the market)"
     }
   ]
 }
