@@ -133,6 +133,8 @@ models:
     n_states: 2
     window: 2500
   deep:
+    refit_every: 252       # yearly refits for the networks (GPU time)
+    patience: 5            # early-stopping epochs without validation improvement
     seq_len: 63
     hidden: 64
     layers: 2

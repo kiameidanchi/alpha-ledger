@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -31,3 +31,18 @@ jobs:
         run: uv run ruff check . && uv run ruff format --check .
       - name: Tests
         run: uv run pytest -m "not network and not torch"
+
+  deep-cpu:
+    # Deep-learning code on CPU with tiny settings (PyTorch CPU build).
+    if: "!contains(github.event.head_commit.message, '[ledger]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --extra dev --frozen --python 3.11
+      - name: PyTorch (CPU build)
+        run: uv pip install "torch==2.16.0" onnx onnxscript --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - run: uv run pytest tests/test_deep.py -m torch -v
