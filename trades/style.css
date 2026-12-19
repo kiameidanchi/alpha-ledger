@@ -1,0 +1,145 @@
+:root {
+  --bg: #131722;
+  --panel: #1e222d;
+  --line: #2a2e39;
+  --text: #d1d4dc;
+  --muted: #868993;
+  --hover: #2a2e39;
+  --press: #2962ff;
+  --up: #089981;
+  --down: #f23645;
+  --ghost-up: #26c6da;
+  --ghost-down: #ffa726;
+  --font: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+}
+
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --line: #e0e3eb;
+  --text: #131722;
+  --muted: #6a6d78;
+  --hover: #f0f3fa;
+  --ghost-up: #0097a7;
+  --ghost-down: #ef6c00;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 var(--font); }
+a { color: var(--press); }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--press); outline-offset: -2px; }
+
+.app {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 520px;
+  display: grid;
+  grid-template-rows: 44px 1fr 38px;
+}
+
+.topbar, .bottombar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.topbar::-webkit-scrollbar, .bottombar::-webkit-scrollbar { display: none; }
+.bottombar { border-bottom: 0; border-top: 1px solid var(--line); }
+
+.brand { font-weight: 600; color: var(--text); text-decoration: none; padding: 0 8px 0 4px; white-space: nowrap; }
+.brand span { color: var(--muted); font-weight: 400; }
+
+.symbol-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; border: 0; border-radius: 4px;
+  padding: 6px 10px; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap;
+}
+.symbol-btn:hover { background: var(--hover); }
+
+.group { display: inline-flex; align-items: center; padding-left: 6px; margin-left: 4px; border-left: 1px solid var(--line); }
+.tb {
+  background: transparent; border: 0; border-radius: 4px;
+  min-width: 34px; min-height: 32px; padding: 4px 8px; cursor: pointer; white-space: nowrap; color: var(--text);
+}
+.tb:hover { background: var(--hover); }
+.tb[aria-pressed="true"] { color: var(--press); }
+.view .tb[aria-pressed="true"] { background: var(--press); color: #fff; }
+.tb.icon { display: inline-flex; align-items: center; justify-content: center; }
+.spacer { flex: 1; }
+.status { color: var(--muted); white-space: nowrap; padding-right: 4px; }
+
+.main { display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
+.chart-wrap { position: relative; min-width: 0; min-height: 0; }
+.chart { position: absolute; inset: 0; }
+
+.legend {
+  position: absolute; top: 8px; left: 12px; z-index: 3; pointer-events: none;
+  font-size: 13px; line-height: 1.6; max-width: calc(100% - 90px);
+}
+.legend .sym { font-size: 15px; font-weight: 600; margin-right: 6px; }
+.legend .k { color: var(--muted); margin-left: 6px; }
+.legend .up { color: var(--up); }
+.legend .down { color: var(--down); }
+.legend .g-up { color: var(--ghost-up); }
+.legend .g-down { color: var(--ghost-down); }
+.legend .row2 { font-size: 12px; }
+
+.note {
+  position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 3;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px;
+  color: var(--muted); font-size: 12px; max-width: 90%; text-align: center;
+}
+
+.side { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.next-card { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.next-card h3 { margin: 0 0 6px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.next-card .big { font-size: 22px; font-weight: 600; }
+.next-card .meter { height: 6px; border-radius: 3px; background: var(--line); margin: 8px 0; position: relative; overflow: hidden; }
+.next-card .meter i { position: absolute; top: 0; bottom: 0; left: 50%; }
+.next-card .meter b { position: absolute; top: -2px; bottom: -2px; left: 50%; width: 1px; background: var(--muted); }
+.next-card p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+
+.wl-head, .watchlist li button {
+  display: grid; grid-template-columns: 1.1fr 1fr 0.9fr 0.9fr; gap: 4px; align-items: center;
+}
+.wl-head { padding: 6px 14px; color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--line); }
+.wl-head span:not(:first-child), .watchlist li button span:not(:first-child) { text-align: right; }
+.watchlist { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.watchlist li button {
+  width: 100%; border: 0; background: transparent; padding: 7px 14px; min-height: 36px; cursor: pointer;
+  font-variant-numeric: tabular-nums; text-align: left;
+}
+.watchlist li button:hover { background: var(--hover); }
+.watchlist li button[aria-selected="true"] { background: var(--hover); box-shadow: inset 2px 0 0 var(--press); }
+.watchlist .sym { font-weight: 600; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.g-up { color: var(--ghost-up); }
+.g-down { color: var(--ghost-down); }
+
+.sheet {
+  position: fixed; z-index: 20; top: 44px; left: 8px; width: min(320px, calc(100vw - 16px));
+  max-height: min(70vh, 560px); overflow-y: auto; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.sheet button { display: flex; width: 100%; justify-content: space-between; border: 0; background: transparent; padding: 10px 14px; cursor: pointer; min-height: 40px; }
+.sheet button:hover, .sheet button:focus-visible { background: var(--hover); }
+
+.explain { max-width: 820px; margin: 0 auto; padding: 28px 20px 48px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.explain h2 { color: var(--text); font-size: 16px; }
+.explain .fine { font-size: 12px; }
+
+@media (max-width: 860px) {
+  .main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .side { border-left: 0; border-top: 1px solid var(--line); max-height: 132px; }
+  .wl-head, .watchlist { display: none; }
+  .brand span { display: none; }
+  .app { grid-template-rows: 44px 1fr 38px; height: calc(100dvh - 0px); }
+  .legend { font-size: 12px; }
+  .legend .sym { font-size: 14px; }
+}
