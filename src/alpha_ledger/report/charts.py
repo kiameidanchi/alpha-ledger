@@ -92,7 +92,7 @@ def line_chart(
                 )
         if pct:
             ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
-        ax.set_title(title, loc="left", fontsize=11, fontweight="bold")
+        ax.set_title(title, loc="left", fontsize=11, fontweight="bold", color=t["fg"])
         ax.set_ylabel(ylabel, fontsize=9)
         leg = ax.legend(
             frameon=False,
