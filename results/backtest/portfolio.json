@@ -1,0 +1,134 @@
+{
+  "main": {
+    "stats": {
+      "total_return": 1.5873925316865285,
+      "cagr": 0.07199289028730704,
+      "ann_vol": 0.13545236912817787,
+      "sharpe": 0.5812743184425144,
+      "sortino": 0.692060027955109,
+      "max_drawdown": -0.23185204453667319,
+      "days": 3446,
+      "turnover_annual": 76.34403001657435
+    },
+    "spy_stats": {
+      "total_return": 4.7856786348940785,
+      "cagr": 0.13697168061474474,
+      "ann_vol": 0.16971888725834788,
+      "sharpe": 0.8416065076486009,
+      "sortino": 1.0329132191154038,
+      "max_drawdown": -0.3371723007560429,
+      "days": 3446
+    }
+  },
+  "threshold_0.50": {
+    "stats": {
+      "total_return": 6.160576341250241,
+      "cagr": 0.1548374579888998,
+      "ann_vol": 0.13586410674301305,
+      "sharpe": 1.1280768504596959,
+      "sortino": 1.3645835451158863,
+      "max_drawdown": -0.21732604175756498,
+      "days": 3446,
+      "turnover_annual": 22.302690580353225
+    },
+    "spy_stats": {
+      "total_return": 4.7856786348940785,
+      "cagr": 0.13697168061474474,
+      "ann_vol": 0.16971888725834788,
+      "sharpe": 0.8416065076486009,
+      "sortino": 1.0329132191154038,
+      "max_drawdown": -0.3371723007560429,
+      "days": 3446
+    }
+  },
+  "threshold_0.55": {
+    "stats": {
+      "total_return": -0.20457370277889575,
+      "cagr": -0.01659809225138109,
+      "ann_vol": 0.08444292109232675,
+      "sharpe": -0.15591238141418357,
+      "sortino": -0.11184847295312114,
+      "max_drawdown": -0.365333440165881,
+      "days": 3446,
+      "turnover_annual": 41.679326068151305
+    },
+    "spy_stats": {
+      "total_return": 4.7856786348940785,
+      "cagr": 0.13697168061474474,
+      "ann_vol": 0.16971888725834788,
+      "sharpe": 0.8416065076486009,
+      "sortino": 1.0329132191154038,
+      "max_drawdown": -0.3371723007560429,
+      "days": 3446
+    }
+  },
+  "idealised_close_no_costs": {
+    "stats": {
+      "total_return": 5.956411523179925,
+      "cagr": 0.15234972209062736,
+      "ann_vol": 0.13309488920943302,
+      "sharpe": 1.13237378438104,
+      "sortino": 1.3491022717821621,
+      "max_drawdown": -0.1956123277780617,
+      "days": 3447,
+      "turnover_annual": 76.3274093630795
+    },
+    "spy_stats": {
+      "total_return": 4.87113144724411,
+      "cagr": 0.1381486380785295,
+      "ann_vol": 0.16973770706623292,
+      "sharpe": 0.8476304687088596,
+      "sortino": 1.0404218525256104,
+      "max_drawdown": -0.3371723007560429,
+      "days": 3447
+    }
+  },
+  "deflated_sharpe_main": {
+    "sharpe_annual": 0.5812743184425144,
+    "sr0_annual": 0.5494984064123117,
+    "n_trials": 3,
+    "dsr": 0.5461309924252288
+  },
+  "variants": {
+    "main": {
+      "initial_capital": 10000,
+      "cost_bps": 5,
+      "slippage_bps": 5,
+      "target_vol": 0.15,
+      "max_weight": 0.2,
+      "entry_threshold": 0.52,
+      "rebalance_band": 0.02,
+      "execution": "next_open"
+    },
+    "threshold_0.50": {
+      "initial_capital": 10000,
+      "cost_bps": 5,
+      "slippage_bps": 5,
+      "target_vol": 0.15,
+      "max_weight": 0.2,
+      "entry_threshold": 0.5,
+      "rebalance_band": 0.02,
+      "execution": "next_open"
+    },
+    "threshold_0.55": {
+      "initial_capital": 10000,
+      "cost_bps": 5,
+      "slippage_bps": 5,
+      "target_vol": 0.15,
+      "max_weight": 0.2,
+      "entry_threshold": 0.55,
+      "rebalance_band": 0.02,
+      "execution": "next_open"
+    },
+    "idealised_close_no_costs": {
+      "initial_capital": 10000,
+      "cost_bps": 5,
+      "slippage_bps": 5,
+      "target_vol": 0.15,
+      "max_weight": 0.2,
+      "entry_threshold": 0.52,
+      "rebalance_band": 0.02,
+      "execution": "close"
+    }
+  }
+}

@@ -162,6 +162,19 @@ def _cmd_train_deep(args: argparse.Namespace) -> None:
     )
 
 
+def _cmd_trades_build(args: argparse.Namespace) -> None:
+    import pandas as pd
+
+    from alpha_ledger.config import load_config
+    from alpha_ledger.report.trades_site import build
+
+    cfg = load_config()
+    prices, _ = _load(args, cfg)
+    bt = cfg.path("results/backtest/ensemble_predictions.parquet")
+    preds = pd.read_parquet(bt) if bt.exists() else None
+    print(build(prices, cfg, preds))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="alpha-ledger")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -218,6 +231,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-folds", type=int, default=None)
     p.add_argument("--data", default="auto")
     p.set_defaults(func=_cmd_train_deep)
+
+    p = sub.add_parser("trades-build", help="build the kiameidanchi.com/trades site")
+    p.add_argument("--data", default="cache", help="'cache', 'download', 'auto' or a snapshot")
+    p.set_defaults(func=_cmd_trades_build)
 
     p = sub.add_parser("is-session", help="exit 0 if today is an NYSE trading day")
     p.set_defaults(func=_cmd_is_session)

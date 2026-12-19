@@ -78,6 +78,12 @@ def write(preds: pd.DataFrame, prices: pd.DataFrame, cfg: Config | None = None) 
     site.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
 
+    # The ensemble's out-of-sample predictions, kept in the repo for the /trades
+    # page's history and for anyone who wants to check the backtest.
+    ens = preds[(preds["model"] == "ensemble") & preds["task"].isin(["direction", "var1"])]
+    ens[["date", "ticker", "model", "task", "pred"]].astype({"pred": "float32"}).to_parquet(
+        out / "ensemble_predictions.parquet", index=False
+    )
     for task in ["direction", "var1", "var5"]:
         monthly_scores(preds, task).to_csv(
             out / f"monthly_{task}.csv", index=False, float_format="%.6g"
@@ -105,6 +111,17 @@ def write(preds: pd.DataFrame, prices: pd.DataFrame, cfg: Config | None = None) 
         },
     )
     _write_stock_history(preds, cfg, site)
+    from alpha_ledger.report.charts import line_chart
+
+    line_chart(
+        {
+            "Simulated portfolio (next-open fills, costs)": weekly["equity"],
+            "Buy and hold SPY": weekly["spy_equity"],
+        },
+        cfg.path("results/figures/backtest-portfolio"),
+        "Simulated $10,000 portfolio vs SPY, walk-forward backtest",
+        "value ($)",
+    )
     return summary
 
 
