@@ -84,4 +84,4 @@ jobs:
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           AS_OF=$(tail -n 1 ledger/predictions.csv | cut -d, -f2)
           git commit -m "[ledger] predictions for the session after ${AS_OF}"
-          git push
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done

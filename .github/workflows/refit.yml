@@ -37,4 +37,4 @@ jobs:
           git config user.email "294920730+kiameidanchi@users.noreply.github.com"
           git add "${DIR}manifest.json"
           git commit -m "Refit live models on data up to ${TAG#model-}" || exit 0
-          git push
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
