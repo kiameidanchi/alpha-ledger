@@ -253,8 +253,9 @@ def summary(
         "last_session": str(prices["date"].max().date()),
         "live_days": int(preds.loc[live, "as_of"].nunique()),
         # The first session that had a live forecast published before it opened.
-        "first_live": (str(cal.next_session(preds.loc[live, "as_of"].min()).date())
-                       if live.any() else None),
+        "first_live": (
+            str(cal.next_session(preds.loc[live, "as_of"].min()).date()) if live.any() else None
+        ),
         "coverage_1s": _r(np.mean(cov1)) if cov1 else None,
         "coverage_2s": _r(np.mean(cov2)) if cov2 else None,
         "hit_rate": _r(np.mean(hits)) if hits else None,
@@ -278,6 +279,12 @@ def build(
     if site.exists():
         shutil.rmtree(site)
     shutil.copytree(cfg.path("trades"), site, ignore=shutil.ignore_patterns("wrangler.*", "*.md"))
+    # Cache rules for Cloudflare static assets. Living at the root also keeps the
+    # trades/ folder intact when the dashboard uploader unwraps a single top folder.
+    (out_dir / "_headers").write_text(
+        "/trades/data/*\n  Cache-Control: public, max-age=900\n"
+        "/trades/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n"
+    )
     data = site / "data"
     data.mkdir(parents=True, exist_ok=True)
     recent_dir.mkdir(parents=True, exist_ok=True)
