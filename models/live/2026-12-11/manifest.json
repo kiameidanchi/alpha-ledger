@@ -1,6 +1,6 @@
 {
   "fit_id": "2026-12-11",
-  "bundle_sha256": "922831e043d2f45646ab2b4e5c8ee89c68db1ea691c6fe18b3adcb9c13c15d3a",
+  "bundle_sha256": "341e496c41be0cee832bcca5ede297801ec4627f8e0398d63d88917cfc1033c8",
   "release_tag": "model-2026-12-11",
   "models": {
     "direction": [
@@ -396,6 +396,98 @@
         },
         "config_hash": "7296bb5bad06"
       }
+    ],
+    "relative": [
+      {
+        "name": "coin_flip",
+        "version": "1",
+        "task": "relative",
+        "family": "baseline",
+        "settings": {},
+        "config_hash": "01644bb68e90"
+      },
+      {
+        "name": "hist_up_rate",
+        "version": "1",
+        "task": "relative",
+        "family": "baseline",
+        "settings": {},
+        "config_hash": "9c885331069e"
+      },
+      {
+        "name": "momentum",
+        "version": "1",
+        "task": "relative",
+        "family": "baseline",
+        "settings": {
+          "window": 21
+        },
+        "config_hash": "c6b86c928aa4"
+      },
+      {
+        "name": "logistic_l2",
+        "version": "1",
+        "task": "relative",
+        "family": "classic_ml",
+        "settings": {
+          "grid": [
+            {
+              "C": 0.001
+            },
+            {
+              "C": 0.01
+            },
+            {
+              "C": 0.1
+            },
+            {
+              "C": 1.0
+            }
+          ],
+          "cv": {
+            "k": 4,
+            "purge": 5,
+            "embargo": 5
+          },
+          "n_features": 71
+        },
+        "config_hash": "682027fd0231"
+      },
+      {
+        "name": "lgbm_direction",
+        "version": "1",
+        "task": "relative",
+        "family": "classic_ml",
+        "settings": {
+          "grid": [
+            {
+              "num_leaves": 15,
+              "learning_rate": 0.03,
+              "n_estimators": 300,
+              "min_child_samples": 200
+            },
+            {
+              "num_leaves": 31,
+              "learning_rate": 0.03,
+              "n_estimators": 300,
+              "min_child_samples": 500
+            }
+          ],
+          "cv": {
+            "k": 4,
+            "purge": 5,
+            "embargo": 5
+          },
+          "n_features": 73,
+          "common": {
+            "subsample": 0.8,
+            "subsample_freq": 1,
+            "colsample_bytree": 0.8,
+            "reg_lambda": 1.0
+          }
+        },
+        "config_hash": "098ee991f1b1"
+      }
     ]
   },
   "ensemble_weights": {
@@ -426,6 +518,14 @@
       "lgbm_logvar": 0.601216093631495,
       "ridge_logvar": 0.25980842829152445,
       "yesterday_vol": 0.052151566881821966
+    },
+    "relative": {
+      "hist_up_rate": 0.28393473649964923,
+      "lgbm_direction": 0.21609394879666596,
+      "logistic_l2": 0.26714723567112114,
+      "momentum": -0.05808216659785004,
+      "regime_high": -0.005261218131748367,
+      "regime_x_mom": -0.013146968232091476
     }
   }
 }
