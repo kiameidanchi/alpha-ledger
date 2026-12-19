@@ -31,6 +31,13 @@ def _cmd_sample(args: argparse.Namespace) -> None:
     print(build_sample(Path(args.source)))
 
 
+def _cmd_backtest(args: argparse.Namespace) -> None:
+    from alpha_ledger.report.run_backtest import run
+
+    s = run(source=args.data, end=args.end, max_folds=args.max_folds)
+    print(f"backtest {s['run_id']}: {s['first_test']}..{s['last_test']}, {s['n_folds']} folds")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="alpha-ledger")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -48,6 +55,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("sample", help="rebuild the small offline test sample")
     p.add_argument("--source", required=True, help="snapshot or cache folder to cut from")
     p.set_defaults(func=_cmd_sample)
+
+    p = sub.add_parser("backtest", help="run the full walk-forward backtest")
+    p.add_argument("--data", default="auto", help="'auto', 'sample', 'cache' or a snapshot label")
+    p.add_argument("--end", default=None, help="last test date")
+    p.add_argument("--max-folds", type=int, default=None, help="stop early (smoke tests)")
+    p.set_defaults(func=_cmd_backtest)
 
     args = parser.parse_args(argv)
     logging.basicConfig(

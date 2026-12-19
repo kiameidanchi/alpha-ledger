@@ -112,6 +112,8 @@ validation:
   purge_days: 5            # longest label horizon
   embargo_days: 5
   inner_folds: 4           # purged k-fold inside each training window
+  tune_every: 4            # re-run the nested search every 4th refit (yearly)
+  ensemble_min_days: 252   # out-of-sample history needed before stacking starts
   min_train_days: 1000
 
 models:
@@ -145,6 +147,7 @@ gate:
   # beats its baseline on these checks.
   direction_max_logloss_ratio: 1.0     # model log loss / best direction baseline
   vol_max_qlike_ratio: 1.0             # model QLIKE / GARCH QLIKE
+  max_p_value: 0.05                    # Diebold-Mariano test vs the reference
 
 portfolio:
   initial_capital: 10000
