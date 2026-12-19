@@ -188,6 +188,7 @@ def run_daily(
     now: datetime | None = None,
     source: str = "download",
     skip_news: bool = False,
+    publish_outputs: bool = True,
 ) -> dict:
     cfg = cfg or load_config()
     now = now or datetime.now(UTC)
@@ -210,9 +211,10 @@ def run_daily(
     n_news = 0
     if not skip_news:
         n_news = collect_news(cfg, as_of, now)
-    from alpha_ledger.report.live_report import publish
+    if publish_outputs:
+        from alpha_ledger.report.live_report import publish
 
-    publish(cfg, prices)
+        publish(cfg, prices)
     out = {"as_of": str(as_of.date()), "scored": n_scored, "predicted": n_pred, "news": n_news}
     log.info("daily run: %s", out)
     return out

@@ -49,7 +49,7 @@ def fetch_headlines(
         "startdatetime": start.strftime("%Y%m%d%H%M%S"),
         "enddatetime": end_utc.strftime("%Y%m%d%H%M%S"),
     }
-    text = get_text(GDELT_DOC, params=params, timeout=30, retries=2)
+    text = get_text(GDELT_DOC, params=params, timeout=15, retries=1)
     try:
         return json.loads(text).get("articles", [])
     except json.JSONDecodeError:  # GDELT returns plain text on bad queries
