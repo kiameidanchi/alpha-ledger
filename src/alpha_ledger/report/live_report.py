@@ -310,7 +310,10 @@ def publish(cfg: Config | None = None, prices: pd.DataFrame | None = None) -> No
     _dump(site / "backtest" / "summary.json", bt)
     if len(all_preds):
         _write_live_stocks(all_preds, all_scores, cfg, site / "live" / "stocks")
-    if pf_live is not None:
+    if pf_live is None:
+        # An empty file until the first scored session, so the page never 404s.
+        _dump(site / "live" / "portfolio.json", {"dates": [], "equity": [], "spy": []})
+    else:
         book = pf_live["book"]
         _dump(
             site / "live" / "portfolio.json",

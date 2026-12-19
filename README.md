@@ -25,6 +25,10 @@
 
 Over 13 years of walk-forward testing, no model predicted the **direction** of the next day better than simple baselines: the best, a stacked ensemble, called 52.8% of days correctly, against 52.9% for always saying "up" (Diebold-Mariano p = 0.62). **Volatility** is different: the ensemble's next-day forecasts have 24% lower error than GARCH(1,1), the standard model, and the gap is highly significant (DM t = −9.4). The live record below tests the same claims on days that hadn't happened when the predictions were made.
 
+A third question, **which stock beats the market tomorrow**, sits in between. As calibrated probabilities the forecasts are no better than a coin flip (log-loss ratio 0.9998, p = 0.21), so they stay in the shadow ledger. As a *ranking* they carry a small, steady signal: a daily rank correlation (IC) of 0.023 with t = 5.3, worth 14.6% a year before costs for a top-five minus bottom-five book. Part of that is survivorship, since a model that only knows each stock's past up-rate already reaches an IC of 0.016. The live ledger will say how much is left.
+
+**See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks.
+
 <!-- SCOREBOARD:START -->
 *The live record starts with the session of 2026-12-21. Until then, the right-hand column is the backtest.*
 
@@ -128,9 +132,9 @@ The leakage tests can fail. One rebuilds every feature using only data up to day
 
 <br>
 
-| Family | Direction | Volatility |
+| Family | Direction and beats-SPY | Volatility |
 |:--|:--|:--|
-| Baselines | always up · historical up-rate · momentum | yesterday's variance · EWMA |
+| Baselines | coin flip · always up · historical up-rate · momentum | yesterday's variance · EWMA |
 | Volatility | | GARCH(1,1) · GJR-GARCH · EGARCH · HAR-RV |
 | Classic ML | L2 logistic regression · LightGBM | ridge · LightGBM (log variance) |
 | Deep learning | LSTM · TCN · transformer | same networks, second head |
@@ -145,13 +149,15 @@ The ensemble is trained only on out-of-sample predictions. The deep-learning mod
 
 <br>
 
-Direction is scored with accuracy, balanced accuracy, log loss, Brier score and AUC. Volatility is scored with QLIKE and RMSE, against a range-based variance proxy (squared overnight gap plus Garman-Klass). Significance comes from Diebold-Mariano tests on daily average losses with Newey-West errors. Averaging across stocks first matters, because 21 stocks on the same day are far from independent. The simulated portfolio's Sharpe ratio is deflated for the number of variants tried (deflated Sharpe 0.55, so no evidence of skill).
+Direction and beats-SPY are scored with accuracy, balanced accuracy, log loss, Brier score and AUC, and beats-SPY also with the daily Spearman rank correlation (IC) and a top-five minus bottom-five spread. Volatility is scored with QLIKE and RMSE, against a range-based variance proxy (squared overnight gap plus Garman-Klass). Significance comes from Diebold-Mariano tests on daily average losses with Newey-West errors. Averaging across stocks first matters, because 21 stocks on the same day are far from independent. The simulated portfolio's Sharpe ratio is deflated for the number of variants tried (deflated Sharpe 0.55, so no evidence of skill).
 
 | Backtest, Apr 2013 to Dec 2026 | Score | Baseline | DM p |
 |:--|--:|--:|--:|
 | Direction accuracy, ensemble | 52.8% | 52.9% (momentum) | 0.62 |
 | Next-day volatility QLIKE, ensemble | 0.397 | 0.520 (GARCH) | < 0.001 |
 | 5-day volatility QLIKE, ensemble | 0.288 | 0.358 (GARCH) | < 0.001 |
+| Beats-SPY log loss, ensemble | 0.69302 | 0.69315 (coin flip) | 0.21 |
+| Beats-SPY rank IC, ensemble | 0.023 | 0.016 (historical up-rate) | t = 5.3 |
 | Portfolio Sharpe, after costs | 0.58 | 0.84 (SPY) | |
 
 </details>

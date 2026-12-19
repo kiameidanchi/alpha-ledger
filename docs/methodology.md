@@ -12,6 +12,7 @@ predict:
 | Target | Definition | Scored with |
 |:--|:--|:--|
 | Direction | 1 if the close-to-close return from *t* to *t+1* is positive | accuracy, balanced accuracy, log loss, Brier score, AUC |
+| Beats SPY | 1 if the stock's return from *t* to *t+1* is above SPY's (not defined for SPY itself) | the direction metrics, plus daily rank IC and a top-5 minus bottom-5 spread |
 | Volatility, 1 day | variance proxy of day *t+1* | QLIKE, RMSE of volatility |
 | Volatility, 5 days | mean variance proxy over *t+1 … t+5* | QLIKE, RMSE of volatility |
 
@@ -136,16 +137,23 @@ ensemble is trained only on out-of-sample base predictions.
   them as independent would overstate significance roughly twentyfold.
 * **Registry.** Every configuration run is appended to
   `results/registry.jsonl`, whether it won or lost.
+* **Rank IC** for beats-SPY: the Spearman correlation, across the 20
+  stocks, between the forecast and the next-day excess return, averaged over
+  days, with a t-statistic from the daily series. The long-short spread buys
+  the five highest forecasts and sells the five lowest, before costs.
 * **Deflated Sharpe ratio** (Bailey and López de Prado, 2014) for the
   simulated portfolio, counting every tradeable variant tried.
 
 ## Backtest gate and live ledger
 
 A model version goes live only if its walk-forward loss is below its
-reference (best direction baseline, or GARCH(1,1)) with a DM p-value under 0.05.
+reference (best direction baseline, a coin flip for beats-SPY, or GARCH(1,1))
+with a DM p-value under 0.05.
 Baselines are always live because they are the yardstick. Live predictions are
 appended to a hash-chained CSV and committed before the next open; a test
-checks that no commit ever rewrote a past row.
+checks that no commit ever rewrote a past row. Versions that fail the gate still have
+their predictions logged before the open, in a separate shadow ledger with the
+same hash chain, so a later promotion can be checked against an honest record.
 
 ## Simulated portfolio
 
