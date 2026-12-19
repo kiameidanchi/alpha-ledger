@@ -64,7 +64,7 @@
     if (bestVol && garch) {
       const gain = 1 - bestVol.qlike / garch.qlike;
       cards.push(card(gain > 0 ? "good" : "flat", "volatility, backtest",
-        `${pct(gain, 1)} lower error`, `${nice(bestVol.model)} vs GARCH(1,1), QLIKE ${num(bestVol.qlike)} vs ${num(garch.qlike)}.`));
+        `${pct(gain, 0)} lower error`, `${nice(bestVol.model)} vs GARCH(1,1), QLIKE ${num(bestVol.qlike)} vs ${num(garch.qlike)}.`));
     }
     const pf = state.cache["data/backtest/portfolio.json"];
     if (pf?.stats) {
@@ -102,7 +102,7 @@
   }
 
   async function renderStock() {
-    const d = await getJSON(`data/${state.period}/stocks/${state.ticker}.json`);
+    const d = state.period === "live" && !state.hasLive ? null : await getJSON(`data/${state.period}/stocks/${state.ticker}.json`);
     const note = $("explore-note");
     if (!d || !d.dates?.length) {
       note.textContent = state.period === "live"
@@ -127,8 +127,8 @@
         labels: d.dates,
         datasets: [
           { label: "P(up), predicted", data: d.p_up, borderColor: accent, borderWidth: 1.4, pointRadius: 0, tension: 0 },
-          { label: "Up day", type: "scatter", data: d.actual_up.map((a, i) => (a === 1 ? { x: d.dates[i], y: 0.6 } : null)), backgroundColor: up, pointRadius: 1.8 },
-          { label: "Down day", type: "scatter", data: d.actual_up.map((a, i) => (a === 0 ? { x: d.dates[i], y: 0.4 } : null)), backgroundColor: down, pointRadius: 1.8 },
+          { label: "Up day", type: "scatter", data: d.actual_up.map((a, i) => (a === 1 ? { x: d.dates[i], y: 0.6 } : null)).filter(Boolean), backgroundColor: up, pointRadius: 1.8 },
+          { label: "Down day", type: "scatter", data: d.actual_up.map((a, i) => (a === 0 ? { x: d.dates[i], y: 0.4 } : null)).filter(Boolean), backgroundColor: down, pointRadius: 1.8 },
         ],
       },
       options: {
@@ -156,7 +156,7 @@
         datasets: [
           { label: "Predicted", data: pred, borderColor: accent, borderWidth: 1.5, pointRadius: 0 },
           { label: "Realised, 21-day", data: roll, borderColor: css("--ink"), borderWidth: 1.2, pointRadius: 0, borderDash: [4, 3] },
-          { label: "Realised, daily", type: "scatter", data: real.map((y, i) => (y == null ? null : { x: d.dates[i], y })), backgroundColor: muted + "55", pointRadius: 1.2 },
+          { label: "Realised, daily", type: "scatter", data: real.map((y, i) => (y == null ? null : { x: d.dates[i], y })).filter(Boolean), backgroundColor: muted + "55", pointRadius: 1.2 },
         ],
       },
       options: {
@@ -190,7 +190,7 @@
 
   /* ---------------------------------------------------------------- portfolio */
   async function renderPortfolio() {
-    const d = await getJSON(`data/${state.pf}/portfolio.json`);
+    const d = state.pf === "live" && !state.hasLive ? null : await getJSON(`data/${state.pf}/portfolio.json`);
     if (!d || !d.dates?.length) {
       draw("chart-pf", { type: "line", data: { labels: [], datasets: [] } });
       $("pf-stats").innerHTML = `<tbody><tr><td>${state.pf === "live" ? "The live portfolio starts trading after the first live session." : "No backtest portfolio found."}</td></tr></tbody>`;
@@ -255,6 +255,7 @@
       getJSON("data/backtest/summary.json"), getJSON("data/live/scoreboard.json"), getJSON("data/versions.json"),
       getJSON("data/backtest/portfolio.json"),
     ]);
+    state.hasLive = Boolean(board && board.as_of && board.as_of !== "not started");
     renderHeadline(bt, board, versions);
     renderChips();
     wirePortfolio();

@@ -125,9 +125,21 @@ def write(preds: pd.DataFrame, prices: pd.DataFrame, cfg: Config | None = None) 
     return summary
 
 
+def _clean(o):
+    """Replace NaN and infinities with null: browsers reject NaN in JSON."""
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, list | tuple):
+        return [_clean(v) for v in o]
+    if isinstance(o, float | np.floating):
+        return float(o) if np.isfinite(o) else None
+    return o
+
+
 def _dump(path: Path, obj) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, separators=(",", ":"), default=_jsonable), encoding="utf-8")
+    text = json.dumps(_clean(obj), separators=(",", ":"), default=_jsonable, allow_nan=False)
+    path.write_text(text, encoding="utf-8")
 
 
 def _jsonable(o):

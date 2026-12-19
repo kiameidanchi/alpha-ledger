@@ -17,7 +17,7 @@
     <div class="wrap">
       <p class="eyebrow mono">research ledger · simulated · not financial advice</p>
       <h1>alpha-ledger</h1>
-      <p class="lede">Can machine learning predict the stock market? Every prediction below was committed to git before the market opened. Nothing is edited afterwards.</p>
+      <p class="lede">Can machine learning predict the stock market? Every live prediction is committed to git before the market opens and never edited afterwards. The backtest history comes from models trained only on earlier data.</p>
       <dl class="stamp mono" aria-label="Ledger status">
         <div><dt>last close scored</dt><dd id="stamp-asof">loading</dd></div>
         <div><dt>live days</dt><dd id="stamp-days">0</dd></div>
@@ -56,7 +56,7 @@
 
     <section aria-labelledby="h-board" class="section">
       <h2 id="h-board">Live scoreboard</h2>
-      <p class="note">Each live model against its baseline on exactly the same days and stocks. Direction uses accuracy (baseline: each stock's historical up-rate). Volatility uses QLIKE, where lower is better (baseline: GARCH(1,1)).</p>
+      <p class="note">Each live model against its baseline on exactly the same days and stocks. Direction uses accuracy (reference: momentum, the best baseline in the backtest). Volatility uses QLIKE, where lower is better (baseline: GARCH(1,1)).</p>
       <div class="table-scroll"><table id="board" class="ledger-table"></table></div>
     </section>
 
