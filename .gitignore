@@ -20,7 +20,7 @@ models/live/*/bundle.joblib
 *.onnx
 *.pt
 *.ckpt
-!models/weights/live/*.onnx
+!models/deep/*.onnx
 
 # Private files. These live outside the repo and must never be committed.
 GUIDE.md
