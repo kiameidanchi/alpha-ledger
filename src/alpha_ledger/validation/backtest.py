@@ -14,13 +14,13 @@ import time
 
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import LogisticRegression, Ridge
 
 from alpha_ledger.config import Config, load_config
 from alpha_ledger.features.build import build_features, feature_columns
 from alpha_ledger.features.labels import add_labels
-from alpha_ledger.models.base import TARGET, FitContext, Model, clip_prob, clip_var
+from alpha_ledger.models.base import TARGET, FitContext, Model
 from alpha_ledger.models.baselines import direction_baselines, vol_baselines
+from alpha_ledger.models.ensemble import StackedEnsemble, meta_features
 from alpha_ledger.models.ml import ml_models
 from alpha_ledger.models.regime import RegimeHMM
 from alpha_ledger.models.volatility import garch_feature, vol_models
@@ -135,8 +135,8 @@ def run_base_models(
     return preds, regime
 
 
-def _wide(preds: pd.DataFrame, task: str, exclude: set[str]) -> pd.DataFrame:
-    sub = preds[(preds["task"] == task) & ~preds["model"].isin(exclude)]
+def wide_preds(preds: pd.DataFrame, task: str) -> pd.DataFrame:
+    sub = preds[(preds["task"] == task) & (preds["model"] != "ensemble")]
     return sub.pivot_table(index=["date", "ticker"], columns="model", values="pred")
 
 
@@ -151,27 +151,13 @@ def run_ensemble(
     """Pass 2: stacked ensemble trained only on out-of-sample base predictions."""
     labels = panel.set_index(["date", "ticker"])[list(TARGET.values())]
     out = []
-    # Constant predictors carry no information for a meta-model.
-    skip = {"direction": {"always_up"}, "var1": set(), "var5": set()}
     for task in TASKS:
-        W = _wide(preds, task, skip[task])
+        W = wide_preds(preds, task)
         if W.empty:
             continue
-        W = W.join(labels[TARGET[task]], how="left")
-        base_cols = [c for c in W.columns if c != TARGET[task]]
-        if task == "direction":
-            P = clip_prob(W[base_cols].to_numpy())
-            X_all = pd.DataFrame(np.log(P / (1 - P)), index=W.index, columns=base_cols)
-            reg = regime.reindex(W.index.get_level_values("date")).to_numpy()
-            X_all["regime_high"] = np.nan_to_num(reg, nan=0.5)
-            if "momentum" in X_all:
-                X_all["regime_x_mom"] = X_all["regime_high"] * X_all["momentum"]
-        else:
-            X_all = pd.DataFrame(
-                np.log(clip_var(W[base_cols].to_numpy())), index=W.index, columns=base_cols
-            )
-        y_all = W[TARGET[task]]
-        dates = W.index.get_level_values("date")
+        X_all = meta_features(task, W, regime)
+        y_all = labels[TARGET[task]].reindex(X_all.index)
+        dates = X_all.index.get_level_values("date")
         for fold in folds:
             hist = (dates <= fold.train_dates[-1]) & y_all.notna().to_numpy()
             if len(np.unique(dates[hist])) < min_days:
@@ -179,28 +165,18 @@ def run_ensemble(
             test = dates.isin(fold.test_dates)
             if not test.any():
                 continue
-            Xh = X_all[hist].fillna(0.0)
-            yh = y_all[hist].to_numpy()
-            Xt = X_all[test].fillna(0.0)
-            if task == "direction":
-                meta = LogisticRegression(C=1.0, max_iter=500).fit(Xh, yh.astype(int))
-                pred = clip_prob(meta.predict_proba(Xt)[:, 1])
-            else:
-                ly = np.log(clip_var(yh))
-                meta = Ridge(alpha=1.0).fit(Xh, ly)
-                smear = float(np.mean(np.exp(ly - meta.predict(Xh))))
-                pred = clip_var(np.exp(meta.predict(Xt)) * smear)
+            ens = StackedEnsemble(task).fit(X_all[hist], y_all[hist].to_numpy())
             idx = X_all.index[test]
             out.append(
                 pd.DataFrame(
                     {
                         "date": idx.get_level_values("date"),
                         "ticker": idx.get_level_values("ticker"),
-                        "model": "ensemble",
-                        "version": "1",
+                        "model": ens.name,
+                        "version": ens.version,
                         "task": task,
-                        "family": "ensemble",
-                        "pred": pred,
+                        "family": ens.family,
+                        "pred": ens.predict(X_all[test]),
                         "fold": fold.index,
                     }
                 )

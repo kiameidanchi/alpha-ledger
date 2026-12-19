@@ -36,7 +36,14 @@ def evaluate_task(preds: pd.DataFrame, task: str) -> pd.DataFrame:
         daily[model] = tmp.groupby("date")[loss_col].mean()
         if task == "direction":
             daily[f"{model}__error"] = tmp.groupby("date")["error"].mean()
-        rows.append({"model": model, "family": g["family"].iloc[0], **m})
+        rows.append(
+            {
+                "model": model,
+                "version": str(g["version"].iloc[0]),
+                "family": g["family"].iloc[0],
+                **m,
+            }
+        )
     table = pd.DataFrame(rows).set_index("model")
     if task == "direction":
         base = [b for b in DIRECTION_BASELINES if b in table.index]

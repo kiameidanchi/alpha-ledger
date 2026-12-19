@@ -1,0 +1,326 @@
+"""Publish the live record: dashboard JSON, README scoreboard, charts."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from alpha_ledger.config import Config, load_config
+from alpha_ledger.ledger import store
+from alpha_ledger.portfolio.sim import PortfolioConfig, simulate
+from alpha_ledger.report.backtest_outputs import _dump
+from alpha_ledger.report.charts import line_chart, picture_tag
+
+START, END = "<!-- SCOREBOARD:START -->", "<!-- SCOREBOARD:END -->"
+BADGE_START, BADGE_END = "<!-- LEDGER-BADGE:START -->", "<!-- LEDGER-BADGE:END -->"
+REFERENCE = {"direction": "hist_up_rate", "var1": "garch11", "var5": "garch11"}
+TASK_LABEL = {
+    "direction": "Next-day direction",
+    "var1": "Next-day volatility",
+    "var5": "5-day volatility",
+}
+NICE = {
+    "always_up": "Always up",
+    "hist_up_rate": "Historical up-rate",
+    "momentum": "Momentum",
+    "logistic_l2": "Logistic (L2)",
+    "lgbm_direction": "LightGBM",
+    "ensemble": "Ensemble",
+    "yesterday_vol": "Yesterday's vol",
+    "ewma_vol": "EWMA",
+    "garch11": "GARCH(1,1)",
+    "gjr_garch": "GJR-GARCH",
+    "egarch": "EGARCH",
+    "har_rv": "HAR-RV",
+    "ridge_logvar": "Ridge",
+    "lgbm_logvar": "LightGBM",
+    "lstm": "LSTM",
+    "tcn": "TCN",
+    "transformer": "Transformer",
+}
+
+
+def nice(m: str) -> str:
+    return NICE.get(m, m)
+
+
+def live_scoreboard(scores: pd.DataFrame) -> pd.DataFrame:
+    """Per live model: days scored, accuracy or QLIKE, and the same metric for the
+    reference baseline on exactly the same (day, stock) rows."""
+    if scores.empty:
+        return pd.DataFrame()
+    s = scores.copy()
+    s["loss"] = s["loss"].astype(float)
+    s["hit"] = pd.to_numeric(s["hit"], errors="coerce")
+    rows = []
+    for (task, model, version), g in s.groupby(["task", "model", "version"]):
+        ref = s[(s["task"] == task) & (s["model"] == REFERENCE[task])]
+        both = g.merge(
+            ref[["as_of", "ticker", "loss", "hit"]], on=["as_of", "ticker"], suffixes=("", "_ref")
+        )
+        row = {
+            "task": task,
+            "model": model,
+            "version": version,
+            "since": g["as_of"].min(),
+            "days": g["as_of"].nunique(),
+            "loss": g["loss"].mean(),
+            "ref_loss": both["loss_ref"].mean() if len(both) else np.nan,
+        }
+        if task == "direction":
+            row["accuracy"] = g["hit"].mean()
+            row["ref_accuracy"] = both["hit_ref"].mean() if len(both) else np.nan
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def live_portfolio(preds: pd.DataFrame, prices: pd.DataFrame, cfg: Config) -> dict | None:
+    ens = preds[preds["model"] == "ensemble"]
+    if ens.empty:
+        return None
+    ens = ens.assign(date=pd.to_datetime(ens["as_of"]), pred=ens["pred"].astype(float))
+    sig = ens[ens["task"] == "direction"][["date", "ticker", "pred"]].rename(
+        columns={"pred": "p_up"}
+    )
+    sig = sig.merge(
+        ens[ens["task"] == "var1"][["date", "ticker", "pred"]].rename(columns={"pred": "var_pred"}),
+        on=["date", "ticker"],
+    )
+    stocks = [t for t in cfg.tickers if t != cfg["universe"]["benchmark"]]
+    try:
+        res = simulate(sig, prices, PortfolioConfig.from_cfg(cfg["portfolio"]), stocks)
+    except (KeyError, IndexError, ValueError):
+        return None  # not enough live days yet to realise a trade
+    return res
+
+
+def _fmt_pct(x: float, digits: int = 1) -> str:
+    return "n/a" if x is None or not np.isfinite(x) else f"{100 * x:.{digits}f}%"
+
+
+def scoreboard_markdown(
+    cfg: Config, board: pd.DataFrame, bt: dict, pf_live: dict | None, as_of: str, versions: dict
+) -> str:
+    lines = []
+    days = int(board["days"].max()) if len(board) else 0
+    lines.append(f"*Updated after the close of {as_of}. {days} trading days scored live.*")
+    lines.append("")
+    lines.append(
+        "| Task | Model | Live since | Days | Live score | Baseline, same days | Backtest |"
+    )
+    lines.append(
+        "|:-----|:------|:-----------|-----:|-----------:|--------------------:|---------:|"
+    )
+    bt_rows = {(t, r["model"]): r for t, rows in bt.get("tasks", {}).items() for r in rows}
+    live = [m for m in versions.get("models", []) if m["status"] == "live"]
+    for m in sorted(live, key=lambda m: (list(TASK_LABEL).index(m["task"]), m["model"])):
+        task, model, version = m["task"], m["model"], m["version"]
+        sel = (
+            board[
+                (board["task"] == task) & (board["model"] == model) & (board["version"] == version)
+            ]
+            if len(board)
+            else board
+        )
+        r = sel.iloc[0] if len(sel) else None
+        b = bt_rows.get((task, model), {})
+        if task == "direction":
+            score = _fmt_pct(r["accuracy"]) if r is not None else "pending"
+            ref = _fmt_pct(r["ref_accuracy"]) if r is not None else "pending"
+            btv = _fmt_pct(b.get("accuracy", np.nan))
+        else:
+            score = f"QLIKE {r['loss']:.3f}" if r is not None else "pending"
+            ref = f"QLIKE {r['ref_loss']:.3f}" if r is not None else "pending"
+            btv = f"QLIKE {b.get('qlike', np.nan):.3f}"
+        since = r["since"] if r is not None else m.get("since", "next session")
+        n = int(r["days"]) if r is not None else 0
+        lines.append(
+            f"| {TASK_LABEL[task]} | {nice(model)} v{version} | {since} | {n} | "
+            f"{score} | {ref} | {btv} |"
+        )
+    lines.append("")
+    lines.append(
+        "Direction is scored by accuracy against the historical up-rate; volatility by "
+        "QLIKE (lower is better) against GARCH(1,1). Only models that passed the "
+        "backtest gate are listed."
+    )
+    lines.append("")
+    if pf_live is not None:
+        s, b = pf_live["stats"], pf_live["spy_stats"]
+        lines.append(
+            f"**Simulated portfolio (live):** {_fmt_pct(s['total_return'])} vs SPY "
+            f"{_fmt_pct(b['total_return'])} since the first live trade."
+        )
+    else:
+        lines.append("**Simulated portfolio (live):** starts trading on the first live session.")
+    lines.append("")
+    lines.append(
+        picture_tag(
+            "results/figures/live-by-version",
+            "Model accuracy and volatility error by version over time",
+        )
+    )
+    if versions.get("changelog"):
+        lines.append("")
+        lines.append("**Model versions**")
+        lines.append("")
+        for c in versions["changelog"][-5:][::-1]:
+            lines.append(f"- `{c['date']}` {c['text']}")
+    return "\n".join(lines)
+
+
+def replace_between(text: str, start: str, end: str, body: str) -> str:
+    pat = re.compile(re.escape(start) + r".*?" + re.escape(end), re.S)
+    if not pat.search(text):
+        raise ValueError(f"marker {start} not found")
+    return pat.sub(lambda _: f"{start}\n{body}\n{end}", text)
+
+
+def by_version_chart(cfg: Config, scores: pd.DataFrame, live_start: pd.Timestamp | None) -> None:
+    """Rolling accuracy (direction) and QLIKE ratio vs GARCH (volatility), by
+    model version, backtest months then live months."""
+    bt = cfg.path("results/backtest")
+    series = {}
+    md = (
+        pd.read_csv(bt / "monthly_direction.csv", parse_dates=["month"])
+        if (bt / "monthly_direction.csv").exists()
+        else pd.DataFrame()
+    )
+    mv = (
+        pd.read_csv(bt / "monthly_var1.csv", parse_dates=["month"])
+        if (bt / "monthly_var1.csv").exists()
+        else pd.DataFrame()
+    )
+    if len(scores):
+        s = scores.assign(
+            month=pd.to_datetime(scores["as_of"]).dt.to_period("M").dt.to_timestamp(),
+            loss=scores["loss"].astype(float),
+            hit=pd.to_numeric(scores["hit"], errors="coerce"),
+        )
+        live_m = (
+            s.groupby(["task", "model", "version", "month"])
+            .agg(loss=("loss", "mean"), hit=("hit", "mean"), n=("loss", "size"))
+            .reset_index()
+        )
+        md = pd.concat([md, live_m[live_m["task"] == "direction"].drop(columns="task")])
+        mv = pd.concat([mv, live_m[live_m["task"] == "var1"].drop(columns="task")])
+    if len(md):
+        for model in ["ensemble", "lgbm_direction", "logistic_l2", "hist_up_rate"]:
+            g = md[md["model"] == model]
+            for ver, gv in g.groupby(g["version"].astype(str)):
+                series[f"{nice(model)} v{ver}"] = (
+                    gv.set_index("month")["hit"].rolling(12, min_periods=3).mean()
+                )
+        line_chart(
+            series,
+            cfg.path("results/figures/live-by-version"),
+            "Direction accuracy by model version (12-month rolling)",
+            "accuracy",
+            live_start=live_start,
+            hline=0.5,
+            pct=True,
+        )
+    if len(mv):
+        ref = mv[mv["model"] == "garch11"].groupby("month")["loss"].mean()
+        vs = {}
+        for model in ["ensemble", "lgbm_logvar", "har_rv", "ewma_vol"]:
+            g = mv[mv["model"] == model]
+            for ver, gv in g.groupby(g["version"].astype(str)):
+                r = gv.groupby("month")["loss"].mean() / ref.reindex(gv["month"].unique())
+                vs[f"{nice(model)} v{ver}"] = r.sort_index().rolling(12, min_periods=3).mean()
+        line_chart(
+            vs,
+            cfg.path("results/figures/vol-by-version"),
+            "Volatility error relative to GARCH(1,1) (12-month rolling, below 1 is better)",
+            "QLIKE ratio",
+            live_start=live_start,
+            hline=1.0,
+        )
+
+
+def publish(cfg: Config | None = None, prices: pd.DataFrame | None = None) -> None:
+    cfg = cfg or load_config()
+    preds = pd.DataFrame(store.read(cfg.path(cfg["ledger"]["predictions_file"])))
+    scores = pd.DataFrame(store.read(cfg.path(cfg["ledger"]["scores_file"])))
+    vpath = cfg.path(cfg["ledger"]["versions_file"])
+    versions = json.loads(vpath.read_text(encoding="utf-8")) if vpath.exists() else {}
+    bt_path = cfg.path("results/backtest/summary.json")
+    bt = json.loads(bt_path.read_text(encoding="utf-8")) if bt_path.exists() else {}
+    as_of = preds["as_of"].max() if len(preds) else "not started"
+    board = live_scoreboard(scores)
+    pf_live = live_portfolio(preds, prices, cfg) if (prices is not None and len(preds)) else None
+    live_start = pd.Timestamp(preds["as_of"].min()) if len(preds) else None
+    by_version_chart(cfg, scores, live_start)
+
+    site = cfg.path(cfg["site"]["data_dir"])
+    _dump(
+        site / "live" / "scoreboard.json",
+        {
+            "as_of": as_of,
+            "updated_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+            "rows": board.to_dict("records") if len(board) else [],
+        },
+    )
+    _dump(site / "versions.json", versions)
+    _dump(site / "backtest" / "summary.json", bt)
+    if len(preds):
+        _write_live_stocks(preds, scores, cfg, site / "live" / "stocks")
+    if pf_live is not None:
+        book = pf_live["book"]
+        _dump(
+            site / "live" / "portfolio.json",
+            {
+                "dates": [d.strftime("%Y-%m-%d") for d in book.index],
+                "equity": book["equity"].round(2).tolist(),
+                "spy": book["spy_equity"].round(2).tolist(),
+                "stats": pf_live["stats"],
+                "spy_stats": pf_live["spy_stats"],
+            },
+        )
+
+    readme = cfg.path("README.md")
+    text = readme.read_text(encoding="utf-8")
+    if START in text:
+        text = replace_between(
+            text, START, END, scoreboard_markdown(cfg, board, bt, pf_live, as_of, versions)
+        )
+    if BADGE_START in text:
+        label = as_of.replace("-", "--")
+        text = replace_between(
+            text,
+            BADGE_START,
+            BADGE_END,
+            f'<img alt="Last ledger update: {as_of}" '
+            f'src="https://img.shields.io/badge/last%20ledger%20update-{label}-0072B2">',
+        )
+    readme.write_text(text, encoding="utf-8")
+
+
+def _write_live_stocks(preds: pd.DataFrame, scores: pd.DataFrame, cfg: Config, out: Path) -> None:
+    p = preds[preds["model"] == "ensemble"]
+    s = scores[scores["model"] == "ensemble"] if len(scores) else scores
+    for t in cfg.tickers:
+        d = p[(p["ticker"] == t) & (p["task"] == "direction")].set_index("as_of")["pred"]
+        v = p[(p["ticker"] == t) & (p["task"] == "var1")].set_index("as_of")["pred"]
+        idx = sorted(set(d.index) | set(v.index))
+        act_up = act_v = pd.Series(dtype=float)
+        if len(s):
+            act_up = s[(s["ticker"] == t) & (s["task"] == "direction")].set_index("as_of")["actual"]
+            act_v = s[(s["ticker"] == t) & (s["task"] == "var1")].set_index("as_of")["actual"]
+        f = lambda x: None if x is None or not np.isfinite(x) else x  # noqa: E731
+        _dump(
+            out / f"{t}.json",
+            {
+                "ticker": t,
+                "dates": idx,
+                "p_up": [f(float(d.get(i, np.nan))) for i in idx],
+                "actual_up": [f(float(act_up.get(i, np.nan))) for i in idx],
+                "pred_vol": [f(float(np.sqrt(float(v.get(i, np.nan))))) for i in idx],
+                "actual_vol": [f(float(np.sqrt(float(act_v.get(i, np.nan))))) for i in idx],
+            },
+        )

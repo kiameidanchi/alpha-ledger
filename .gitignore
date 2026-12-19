@@ -16,6 +16,7 @@ data/snapshots/
 data/downloads/
 artifacts/
 models/weights/
+models/live/*/bundle.joblib
 *.onnx
 *.pt
 *.ckpt

@@ -38,6 +38,130 @@ def _cmd_backtest(args: argparse.Namespace) -> None:
     print(f"backtest {s['run_id']}: {s['first_test']}..{s['last_test']}, {s['n_folds']} folds")
 
 
+def _cmd_outputs(args: argparse.Namespace) -> None:
+    import pandas as pd
+
+    from alpha_ledger.config import load_config
+    from alpha_ledger.data.store import load_dataset
+    from alpha_ledger.report import backtest_outputs
+
+    cfg = load_config()
+    prices, _, _ = load_dataset(args.data, cfg)
+    preds = pd.read_parquet(cfg.path("artifacts/backtest/predictions.parquet"))
+    backtest_outputs.write(preds, prices, cfg)
+
+
+def _load(args, cfg):
+    if args.data == "download":
+        from alpha_ledger.data.download import download_all
+
+        return download_all(cfg)
+    from alpha_ledger.data.store import load_dataset
+
+    prices, macro, _ = load_dataset(args.data, cfg)
+    return prices, macro
+
+
+def _cmd_fit_ensemble(args: argparse.Namespace) -> None:
+    import joblib
+    import pandas as pd
+
+    from alpha_ledger.config import load_config
+    from alpha_ledger.ledger.live import fit_ensembles
+    from alpha_ledger.validation.backtest import prepare_panel
+
+    cfg = load_config()
+    panel = prepare_panel(*_load(args, cfg), cfg)
+    art = cfg.path("artifacts/backtest")
+    oos = pd.read_parquet(art / "predictions.parquet")
+    reg = pd.read_parquet(art / "regime.parquet")["regime_high"]
+    ens = fit_ensembles(panel, oos, reg)
+    out = cfg.path("models/ensemble/ensemble-v1.joblib")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(ens, out, compress=3)
+    print(out, {t: e.weights() for t, e in ens.items()})
+
+
+def _cmd_refit(args: argparse.Namespace) -> None:
+    import joblib
+
+    from alpha_ledger.config import load_config
+    from alpha_ledger.ledger.live import fit_bundle, save_bundle
+    from alpha_ledger.validation.backtest import prepare_panel
+
+    cfg = load_config()
+    panel = prepare_panel(*_load(args, cfg), cfg)
+    ens = joblib.load(cfg.path("models/ensemble/ensemble-v1.joblib"))
+    print(save_bundle(fit_bundle(panel, cfg, ens), cfg.path("models/live")))
+
+
+def _cmd_promote(args: argparse.Namespace) -> None:
+    import json
+
+    from alpha_ledger.config import load_config
+    from alpha_ledger.ledger.versions import promote
+
+    cfg = load_config()
+    summary = json.loads(cfg.path("results/backtest/summary.json").read_text(encoding="utf-8"))
+    for e in promote(cfg.path(cfg["ledger"]["versions_file"]), summary, args.since):
+        print(f"{e['status']:>8}  {e['task']:<9} {e['model']} v{e['version']}")
+
+
+def _cmd_daily(args: argparse.Namespace) -> None:
+    from alpha_ledger.ledger.daily import run_daily
+
+    print(run_daily(source=args.data, skip_news=args.skip_news))
+
+
+def _cmd_publish(args: argparse.Namespace) -> None:
+    from alpha_ledger.data.store import load_dataset
+    from alpha_ledger.report.live_report import publish
+
+    prices, _, _ = load_dataset(args.data)
+    publish(prices=prices)
+
+
+def _cmd_verify(args: argparse.Namespace) -> None:
+    from alpha_ledger.config import load_config
+    from alpha_ledger.ledger import store
+
+    cfg = load_config()
+    bad = False
+    for f in sorted(cfg.path(cfg["ledger"]["dir"]).glob("*.csv")):
+        ok, msg = store.verify(f)
+        print(f"{'ok ' if ok else 'BAD'} {f.name}: {msg}")
+        bad |= not ok
+    if bad:
+        raise SystemExit(1)
+
+
+def _cmd_is_session(args: argparse.Namespace) -> None:
+    import pandas as pd
+
+    from alpha_ledger.calendar import is_session
+
+    today = pd.Timestamp.now(tz="America/New_York").normalize().tz_localize(None)
+    ok = is_session(today)
+    print(f"{today.date()} is {'a' if ok else 'not a'} NYSE session")
+    if not ok:
+        raise SystemExit(1)
+
+
+def _cmd_train_deep(args: argparse.Namespace) -> None:
+    from alpha_ledger.config import load_config
+    from alpha_ledger.models.deep.train import train_all
+    from alpha_ledger.validation.backtest import prepare_panel
+
+    cfg = load_config()
+    panel = prepare_panel(*_load(args, cfg), cfg)
+    archs = tuple(args.arch.split(",")) if args.arch != "all" else ("lstm", "tcn", "transformer")
+    print(
+        train_all(
+            panel, cfg, device=args.device, tiny=args.tiny, archs=archs, max_folds=args.max_folds
+        )
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="alpha-ledger")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -61,6 +185,45 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--end", default=None, help="last test date")
     p.add_argument("--max-folds", type=int, default=None, help="stop early (smoke tests)")
     p.set_defaults(func=_cmd_backtest)
+
+    p = sub.add_parser("outputs", help="portfolio, charts and dashboard history from a backtest")
+    p.add_argument("--data", default="auto")
+    p.set_defaults(func=_cmd_outputs)
+
+    p = sub.add_parser("fit-ensemble", help="fit the ensemble on backtest predictions")
+    p.add_argument("--data", default="auto")
+    p.set_defaults(func=_cmd_fit_ensemble)
+
+    p = sub.add_parser("refit", help="fit the live model bundle on all labelled data")
+    p.add_argument("--data", default="auto", help="'download', 'auto' or a snapshot label")
+    p.set_defaults(func=_cmd_refit)
+
+    p = sub.add_parser("promote", help="register new model versions using the backtest gate")
+    p.add_argument("--since", required=True, help="first live session (YYYY-MM-DD)")
+    p.set_defaults(func=_cmd_promote)
+
+    p = sub.add_parser("daily", help="score, predict, publish (the scheduled job)")
+    p.add_argument("--data", default="download")
+    p.add_argument("--skip-news", action="store_true")
+    p.set_defaults(func=_cmd_daily)
+
+    p = sub.add_parser("publish", help="rebuild README scoreboard, charts and dashboard data")
+    p.add_argument("--data", default="auto")
+    p.set_defaults(func=_cmd_publish)
+
+    p = sub.add_parser("train-deep", help="train LSTM, TCN and transformer (GPU machine)")
+    p.add_argument("--device", default="cuda", help="cuda or cpu")
+    p.add_argument("--arch", default="all", help="all, or a comma list of lstm,tcn,transformer")
+    p.add_argument("--tiny", action="store_true", help="tiny settings for a quick CPU check")
+    p.add_argument("--max-folds", type=int, default=None)
+    p.add_argument("--data", default="auto")
+    p.set_defaults(func=_cmd_train_deep)
+
+    p = sub.add_parser("is-session", help="exit 0 if today is an NYSE trading day")
+    p.set_defaults(func=_cmd_is_session)
+
+    p = sub.add_parser("verify-ledger", help="check every ledger file's hash chain")
+    p.set_defaults(func=_cmd_verify)
 
     args = parser.parse_args(argv)
     logging.basicConfig(
