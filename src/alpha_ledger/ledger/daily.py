@@ -81,9 +81,10 @@ def live_models(versions_path: Path) -> set[tuple[str, str, str]]:
     return {(m["task"], m["model"], m["version"]) for m in data["models"] if m["status"] == "live"}
 
 
-def score_pending(panel: pd.DataFrame, cfg: Config, now: datetime) -> int:
-    pred_path = cfg.path(cfg["ledger"]["predictions_file"])
-    score_path = cfg.path(cfg["ledger"]["scores_file"])
+def score_pending(panel: pd.DataFrame, cfg: Config, now: datetime, shadow: bool = False) -> int:
+    pre = "shadow_" if shadow else ""
+    pred_path = cfg.path(cfg["ledger"][f"{pre}predictions_file"])
+    score_path = cfg.path(cfg["ledger"][f"{pre}scores_file"])
     preds = pd.DataFrame(store.read(pred_path))
     if preds.empty:
         return 0
@@ -143,17 +144,17 @@ def predict_and_append(panel: pd.DataFrame, cfg: Config, as_of: pd.Timestamp, no
     bundle = load_latest_bundle(cfg.path("models/live"))
     preds = predict_day(bundle, panel, as_of)
     allowed = live_models(cfg.path(cfg["ledger"]["versions_file"]))
-    keep = preds[
+    is_live = np.array(
         [
             (t, m, v) in allowed
             for t, m, v in zip(preds["task"], preds["model"], preds["version"], strict=True)
         ]
-    ]
+    )
     target = cal.next_session(as_of)
-    rows = []
     stamp = now.isoformat(timespec="seconds")
-    for _, r in keep.sort_values(["task", "model", "ticker"]).iterrows():
-        rows.append(
+
+    def rows_of(df: pd.DataFrame) -> list[dict]:
+        return [
             {
                 "made_at_utc": stamp,
                 "as_of": day,
@@ -166,8 +167,13 @@ def predict_and_append(panel: pd.DataFrame, cfg: Config, as_of: pd.Timestamp, no
                 "fit_id": bundle["fit_id"],
                 "pred": float(r["pred"]),
             }
-        )
-    n = store.append(pred_path, rows, PRED_COLS)
+            for _, r in df.sort_values(["task", "model", "ticker"]).iterrows()
+        ]
+
+    n = store.append(pred_path, rows_of(preds[is_live]), PRED_COLS)
+    store.append(
+        cfg.path(cfg["ledger"]["shadow_predictions_file"]), rows_of(preds[~is_live]), PRED_COLS
+    )
     regime_path = cfg.path("ledger/regime.csv")
     store.append(
         regime_path,
@@ -199,6 +205,7 @@ def run_daily(
 
     panel = prepare_panel(prices, macro, cfg)
     n_scored = score_pending(panel, cfg, now)
+    score_pending(panel, cfg, now, shadow=True)
     n_pred = predict_and_append(panel, cfg, as_of, now)
     n_news = 0
     if not skip_news:

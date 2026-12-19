@@ -1,0 +1,544 @@
+{
+  "models": [
+    {
+      "task": "direction",
+      "model": "ensemble",
+      "version": "1",
+      "family": "ensemble",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5275671046,
+        "logloss": 0.6915905945,
+        "auc": 0.5075303859,
+        "logloss_ratio": 0.999719248,
+        "dm_stat": -0.4987783561,
+        "dm_p": 0.6179673728,
+        "n_days": 3447,
+        "reference": "momentum"
+      }
+    },
+    {
+      "task": "direction",
+      "model": "momentum",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5293768218,
+        "logloss": 0.6917848145,
+        "auc": 0.4958721096,
+        "logloss_ratio": 1.0,
+        "dm_stat": 0.0,
+        "dm_p": 1.0,
+        "n_days": 3447,
+        "reference": "momentum"
+      }
+    },
+    {
+      "task": "direction",
+      "model": "hist_up_rate",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5252876898,
+        "logloss": 0.6918517216,
+        "auc": 0.5035906172,
+        "logloss_ratio": 1.0000967166,
+        "dm_stat": 0.8098935653,
+        "dm_p": 0.4180572713,
+        "n_days": 3447,
+        "reference": "momentum"
+      }
+    },
+    {
+      "task": "direction",
+      "model": "logistic_l2",
+      "version": "1",
+      "family": "classic_ml",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5222208408,
+        "logloss": 0.6920913261,
+        "auc": 0.5112111346,
+        "logloss_ratio": 1.0004430736,
+        "dm_stat": 0.5535755879,
+        "dm_p": 0.5799052513,
+        "n_days": 3447,
+        "reference": "momentum"
+      }
+    },
+    {
+      "task": "direction",
+      "model": "always_up",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5293768218,
+        "logloss": 0.6931470631,
+        "auc": 0.5,
+        "logloss_ratio": 1.0019691797,
+        "dm_stat": 4.5273813634,
+        "dm_p": 6.174e-06,
+        "n_days": 3447,
+        "reference": "momentum"
+      }
+    },
+    {
+      "task": "direction",
+      "model": "lgbm_direction",
+      "version": "1",
+      "family": "classic_ml",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "accuracy": 0.5145260889,
+        "logloss": 0.698072819,
+        "auc": 0.5082229144,
+        "logloss_ratio": 1.0090895382,
+        "dm_stat": 4.6650255369,
+        "dm_p": 3.2031e-06,
+        "n_days": 3447,
+        "reference": "momentum"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "ensemble",
+      "version": "1",
+      "family": "ensemble",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.3966451385,
+        "rmse_vol": 0.0095711751,
+        "qlike_ratio": 0.7632611011,
+        "dm_stat": -9.3652256528,
+        "dm_p": 1.330263904e-20,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "lgbm_logvar",
+      "version": "1",
+      "family": "classic_ml",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.397063467,
+        "rmse_vol": 0.0094039909,
+        "qlike_ratio": 0.7640660873,
+        "dm_stat": -9.9188296533,
+        "dm_p": 6.964691614e-23,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "ridge_logvar",
+      "version": "1",
+      "family": "classic_ml",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.4302793847,
+        "rmse_vol": 0.009856847,
+        "qlike_ratio": 0.8279832149,
+        "dm_stat": -7.1069982655,
+        "dm_p": 0.0,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "har_rv",
+      "version": "1",
+      "family": "volatility",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.5076503679,
+        "rmse_vol": 0.0109723232,
+        "qlike_ratio": 0.9768675855,
+        "dm_stat": -1.4334832553,
+        "dm_p": 0.1518105026,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "egarch",
+      "version": "1",
+      "family": "volatility",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.50866023,
+        "rmse_vol": 0.0105294223,
+        "qlike_ratio": 0.9788108551,
+        "dm_stat": -2.1526240077,
+        "dm_p": 0.0314174603,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "gjr_garch",
+      "version": "1",
+      "family": "volatility",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.5133671494,
+        "rmse_vol": 0.0106540774,
+        "qlike_ratio": 0.987868343,
+        "dm_stat": -1.2334643027,
+        "dm_p": 0.2174867131,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "garch11",
+      "version": "1",
+      "family": "volatility",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.5196716274,
+        "rmse_vol": 0.0107238959,
+        "qlike_ratio": 1.0,
+        "dm_stat": 0.0,
+        "dm_p": 1.0,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "ewma_vol",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.5566437047,
+        "rmse_vol": 0.0109561923,
+        "qlike_ratio": 1.0711450759,
+        "dm_stat": 5.8678467867,
+        "dm_p": 4.8e-09,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var1",
+      "model": "yesterday_vol",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.7634380935,
+        "rmse_vol": 0.0122407616,
+        "qlike_ratio": 1.4690778816,
+        "dm_stat": 13.2788212645,
+        "dm_p": 2.790149942e-39,
+        "n_days": 3447,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "ensemble",
+      "version": "1",
+      "family": "ensemble",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.2880135378,
+        "rmse_vol": 0.0080658659,
+        "qlike_ratio": 0.8042370484,
+        "dm_stat": -7.3751808368,
+        "dm_p": 0.0,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "lgbm_logvar",
+      "version": "1",
+      "family": "classic_ml",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.2923132273,
+        "rmse_vol": 0.0079301424,
+        "qlike_ratio": 0.8162433231,
+        "dm_stat": -7.9320258269,
+        "dm_p": 0.0,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "ridge_logvar",
+      "version": "1",
+      "family": "classic_ml",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.3052708567,
+        "rmse_vol": 0.0082961406,
+        "qlike_ratio": 0.8524256695,
+        "dm_stat": -5.1040610056,
+        "dm_p": 3.505e-07,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "har_rv",
+      "version": "1",
+      "family": "volatility",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.3434095187,
+        "rmse_vol": 0.0090895307,
+        "qlike_ratio": 0.9589224864,
+        "dm_stat": -1.1229004722,
+        "dm_p": 0.2615580842,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "egarch",
+      "version": "1",
+      "family": "volatility",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.3537618213,
+        "rmse_vol": 0.0086923802,
+        "qlike_ratio": 0.9878298263,
+        "dm_stat": -0.9432375556,
+        "dm_p": 0.3456256077,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "gjr_garch",
+      "version": "1",
+      "family": "volatility",
+      "status": "rejected",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.357288173,
+        "rmse_vol": 0.0088253907,
+        "qlike_ratio": 0.9976766646,
+        "dm_stat": -0.2206075375,
+        "dm_p": 0.8254111157,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "garch11",
+      "version": "1",
+      "family": "volatility",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.3581202064,
+        "rmse_vol": 0.0088788722,
+        "qlike_ratio": 1.0,
+        "dm_stat": 0.0,
+        "dm_p": 1.0,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "ewma_vol",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.3987280314,
+        "rmse_vol": 0.0091723464,
+        "qlike_ratio": 1.113391605,
+        "dm_stat": 4.9532260608,
+        "dm_p": 7.651e-07,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    },
+    {
+      "task": "var5",
+      "model": "yesterday_vol",
+      "version": "1",
+      "family": "baseline",
+      "status": "live",
+      "since": "2026-12-21",
+      "backtest_run": "20261219T174059Z",
+      "backtest_period": [
+        "2012-01-03",
+        "2026-12-18"
+      ],
+      "backtest": {
+        "qlike": 0.7751715104,
+        "rmse_vol": 0.0113965927,
+        "qlike_ratio": 2.164556751,
+        "dm_stat": 17.8074175634,
+        "dm_p": 6.315554868e-68,
+        "n_days": 3443,
+        "reference": "garch11"
+      }
+    }
+  ],
+  "changelog": [
+    {
+      "date": "2026-12-21",
+      "text": "live: ensemble v1 (next-day volatility), lgbm_logvar v1 (next-day volatility), ridge_logvar v1 (next-day volatility), egarch v1 (next-day volatility), garch11 v1 (next-day volatility), ensemble v1 (5-day volatility), lgbm_logvar v1 (5-day volatility), ridge_logvar v1 (5-day volatility), garch11 v1 (5-day volatility); rejected by the gate: ensemble v1 (direction), logistic_l2 v1 (direction), lgbm_direction v1 (direction), har_rv v1 (next-day volatility), gjr_garch v1 (next-day volatility), har_rv v1 (5-day volatility), egarch v1 (5-day volatility), gjr_garch v1 (5-day volatility)"
+    }
+  ]
+}

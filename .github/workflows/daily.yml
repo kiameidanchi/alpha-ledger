@@ -1,0 +1,87 @@
+name: Daily ledger
+
+# After every US session: score the last predictions, predict the next session,
+# and commit the new ledger rows before the next open. The commit timestamp is
+# the proof that each prediction was made before the outcome was known.
+on:
+  schedule:
+    - cron: "35 21 * * 1-5"   # 16:35 New York in winter, 17:35 in summer
+    - cron: "35 23 * * 1-5"   # backup run; does nothing if the first one worked
+  workflow_dispatch:
+    inputs:
+      skip_news:
+        description: "Skip the news sentiment step"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-ledger
+  cancel-in-progress: false
+
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HF_HOME: ~/.cache/huggingface
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --frozen --extra dev --python 3.11
+      - name: Trading day?
+        id: session
+        run: uv run alpha-ledger is-session && echo "run=true" >> "$GITHUB_OUTPUT" || echo "run=false" >> "$GITHUB_OUTPUT"
+      - name: Fetch the live model bundle
+        if: steps.session.outputs.run == 'true'
+        run: |
+          DIR=$(ls -d models/live/*/ | sort | tail -1)
+          TAG=$(uv run python -c "import json,sys;print(json.load(open('${DIR}manifest.json'))['release_tag'])")
+          gh release download "$TAG" -p bundle.joblib -D "$DIR" --clobber
+      - name: News model cache
+        if: steps.session.outputs.run == 'true' && inputs.skip_news != true
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: finbert-v1
+      - name: News dependencies (CPU only)
+        if: steps.session.outputs.run == 'true' && inputs.skip_news != true
+        run: uv pip install "torch==2.16.0" "transformers>=4.44,<5" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - name: Score, predict, publish
+        if: steps.session.outputs.run == 'true'
+        run: uv run alpha-ledger daily ${{ inputs.skip_news == true && '--skip-news' || '' }}
+      - name: Dashboard screenshot for the README
+        if: steps.session.outputs.run == 'true'
+        run: |
+          uv run playwright install --with-deps chromium
+          uv run python scripts/screenshot.py
+      - name: Build and deploy kiameidanchi.com/trades
+        if: steps.session.outputs.run == 'true' && env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          uv run alpha-ledger trades-build --data cache
+          npx --yes wrangler@4 deploy --config trades/wrangler.jsonc
+      - name: Check the ledger is intact and append-only
+        if: steps.session.outputs.run == 'true'
+        run: |
+          uv run alpha-ledger verify-ledger
+          uv run pytest tests/test_ledger.py -k "committed or versions or append or editing" -q
+      - name: Commit
+        if: steps.session.outputs.run == 'true'
+        run: |
+          git config user.name "Kia"
+          git config user.email "294920730+kiameidanchi@users.noreply.github.com"
+          git add ledger site/data README.md results/figures
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          AS_OF=$(tail -n 1 ledger/predictions.csv | cut -d, -f2)
+          git commit -m "[ledger] predictions for the session after ${AS_OF}"
+          git push

@@ -1,0 +1,40 @@
+name: Quarterly refit
+
+# Refit every live model on all data with complete labels, the same way each
+# walk-forward fold does in the backtest. The bundle is uploaded as a release
+# asset and its sha256 is committed, so the daily job can prove which exact
+# fitted models made each prediction.
+on:
+  schedule:
+    - cron: "15 23 2 1,4,7,10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --python 3.11
+      - name: Refit
+        run: uv run alpha-ledger refit --data download
+      - name: Publish bundle and commit manifest
+        run: |
+          DIR=$(ls -d models/live/*/ | sort | tail -1)
+          TAG=$(uv run python -c "import json;print(json.load(open('${DIR}manifest.json'))['release_tag'])")
+          gh release create "$TAG" "${DIR}bundle.joblib" --title "$TAG" \
+            --notes "Live model bundle fitted on data up to ${TAG#model-}. Research only." || \
+            gh release upload "$TAG" "${DIR}bundle.joblib" --clobber
+          git config user.name "Kia"
+          git config user.email "294920730+kiameidanchi@users.noreply.github.com"
+          git add "${DIR}manifest.json"
+          git commit -m "Refit live models on data up to ${TAG#model-}" || exit 0
+          git push

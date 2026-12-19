@@ -164,6 +164,12 @@ ledger:
   dir: ledger
   predictions_file: ledger/predictions.csv
   scores_file: ledger/scores.csv
+  # Models that did not pass the gate are still predicted and logged, in a
+  # separate hash-chained file, so the ensemble's direction calls can drive the
+  # paper portfolio and the /trades ghost candles without entering the
+  # scoreboard. Same rules: append-only, committed before the open.
+  shadow_predictions_file: ledger/shadow_predictions.csv
+  shadow_scores_file: ledger/shadow_scores.csv
   versions_file: ledger/model_versions.json
 
 site:

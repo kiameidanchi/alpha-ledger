@@ -18,7 +18,7 @@ from alpha_ledger.report.charts import line_chart, picture_tag
 
 START, END = "<!-- SCOREBOARD:START -->", "<!-- SCOREBOARD:END -->"
 BADGE_START, BADGE_END = "<!-- LEDGER-BADGE:START -->", "<!-- LEDGER-BADGE:END -->"
-REFERENCE = {"direction": "hist_up_rate", "var1": "garch11", "var5": "garch11"}
+REFERENCE = {"direction": "momentum", "var1": "garch11", "var5": "garch11"}
 TASK_LABEL = {
     "direction": "Next-day direction",
     "var1": "Next-day volatility",
@@ -103,22 +103,67 @@ def _fmt_pct(x: float, digits: int = 1) -> str:
     return "n/a" if x is None or not np.isfinite(x) else f"{100 * x:.{digits}f}%"
 
 
+def _score_cells(task: str, r, b: dict) -> tuple[str, str, str]:
+    if task == "direction":
+        live = _fmt_pct(r["accuracy"]) if r is not None else "pending"
+        ref = _fmt_pct(r["ref_accuracy"]) if r is not None else "pending"
+        return live, ref, _fmt_pct(b.get("accuracy", np.nan))
+    live = f"{r['loss']:.3f}" if r is not None else "pending"
+    ref = f"{r['ref_loss']:.3f}" if r is not None else "pending"
+    return live, ref, f"{b.get('qlike', np.nan):.3f}"
+
+
 def scoreboard_markdown(
     cfg: Config, board: pd.DataFrame, bt: dict, pf_live: dict | None, as_of: str, versions: dict
 ) -> str:
-    lines = []
+    """A three-row headline table (the ensemble on each target against its
+    reference), then every live model in a collapsible table."""
     days = int(board["days"].max()) if len(board) else 0
-    lines.append(f"*Updated after the close of {as_of}. {days} trading days scored live.*")
-    lines.append("")
-    lines.append(
-        "| Task | Model | Live since | Days | Live score | Baseline, same days | Backtest |"
-    )
-    lines.append(
-        "|:-----|:------|:-----------|-----:|-----------:|--------------------:|---------:|"
-    )
+    since = min((m["since"] for m in versions.get("models", [])), default="")
+    lines = []
+    if days:
+        lines.append(f"*Live record: {days} trading days, scored after the close of {as_of}.*")
+    else:
+        lines.append(
+            f"*The live record starts with the session of {since}. Until then, "
+            "the right-hand column is the backtest.*"
+        )
+    lines += [
+        "",
+        "| Target | Model | Live days | Live | Reference, same days | Backtest |",
+        "|:--|:--|--:|--:|--:|--:|",
+    ]
     bt_rows = {(t, r["model"]): r for t, rows in bt.get("tasks", {}).items() for r in rows}
-    live = [m for m in versions.get("models", []) if m["status"] == "live"]
-    for m in sorted(live, key=lambda m: (list(TASK_LABEL).index(m["task"]), m["model"])):
+    status = {(m["task"], m["model"]): m["status"] for m in versions.get("models", [])}
+    unit = {"direction": "accuracy", "var1": "QLIKE", "var5": "QLIKE"}
+    for task in TASK_LABEL:
+        sel = (
+            board[(board["task"] == task) & (board["model"] == "ensemble")] if len(board) else board
+        )
+        r = sel.iloc[0] if len(sel) else None
+        live, ref, btv = _score_cells(task, r, bt_rows.get((task, "ensemble"), {}))
+        tag = "" if status.get((task, "ensemble")) == "live" else " (shadow)"
+        n = int(r["days"]) if r is not None else 0
+        lines.append(
+            f"| {TASK_LABEL[task]}, {unit[task]} | Ensemble{tag} | {n} | {live} | "
+            f"{ref} ({nice(REFERENCE[task])}) | {btv} |"
+        )
+    lines += [
+        "",
+        "Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its "
+        "calls are still logged before the open, in a separate ledger, but it doesn't count "
+        "as live.",
+        "",
+    ]
+    lines += [
+        "<details>",
+        "<summary>Every live model</summary>",
+        "",
+        "| Target | Model | Since | Days | Live | Reference, same days | Backtest |",
+        "|:--|:--|:--|--:|--:|--:|--:|",
+    ]
+    live_models = [m for m in versions.get("models", []) if m["status"] == "live"]
+    for m in sorted(live_models, key=lambda m: (list(TASK_LABEL).index(m["task"]), m["model"])):
         task, model, version = m["task"], m["model"], m["version"]
         sel = (
             board[
@@ -128,49 +173,33 @@ def scoreboard_markdown(
             else board
         )
         r = sel.iloc[0] if len(sel) else None
-        b = bt_rows.get((task, model), {})
-        if task == "direction":
-            score = _fmt_pct(r["accuracy"]) if r is not None else "pending"
-            ref = _fmt_pct(r["ref_accuracy"]) if r is not None else "pending"
-            btv = _fmt_pct(b.get("accuracy", np.nan))
-        else:
-            score = f"QLIKE {r['loss']:.3f}" if r is not None else "pending"
-            ref = f"QLIKE {r['ref_loss']:.3f}" if r is not None else "pending"
-            btv = f"QLIKE {b.get('qlike', np.nan):.3f}"
-        since = r["since"] if r is not None else m.get("since", "next session")
+        live, ref, btv = _score_cells(task, r, bt_rows.get((task, model), {}))
         n = int(r["days"]) if r is not None else 0
         lines.append(
-            f"| {TASK_LABEL[task]} | {nice(model)} v{version} | {since} | {n} | "
-            f"{score} | {ref} | {btv} |"
+            f"| {TASK_LABEL[task]} | {nice(model)} v{version} | {m['since']} | {n} | "
+            f"{live} | {ref} | {btv} |"
         )
-    lines.append("")
-    lines.append(
-        "Direction is scored by accuracy against the historical up-rate; volatility by "
-        "QLIKE (lower is better) against GARCH(1,1). Only models that passed the "
-        "backtest gate are listed."
-    )
-    lines.append("")
+    lines += ["", "</details>", ""]
     if pf_live is not None:
         s, b = pf_live["stats"], pf_live["spy_stats"]
         lines.append(
-            f"**Simulated portfolio (live):** {_fmt_pct(s['total_return'])} vs SPY "
+            f"**Simulated portfolio, live:** {_fmt_pct(s['total_return'])} against SPY's "
             f"{_fmt_pct(b['total_return'])} since the first live trade."
         )
     else:
-        lines.append("**Simulated portfolio (live):** starts trading on the first live session.")
-    lines.append("")
-    lines.append(
+        lines.append("**Simulated portfolio, live:** starts trading after the first live session.")
+    lines += [
+        "",
         picture_tag(
             "results/figures/live-by-version",
-            "Model accuracy and volatility error by version over time",
-        )
-    )
+            "Direction accuracy by model version, backtest then live",
+        ),
+    ]
     if versions.get("changelog"):
-        lines.append("")
-        lines.append("**Model versions**")
-        lines.append("")
-        for c in versions["changelog"][-5:][::-1]:
+        lines += ["", "<details>", "<summary>Model version changelog</summary>", ""]
+        for c in versions["changelog"][::-1]:
             lines.append(f"- `{c['date']}` {c['text']}")
+        lines += ["", "</details>"]
     return "\n".join(lines)
 
 
@@ -247,13 +276,21 @@ def publish(cfg: Config | None = None, prices: pd.DataFrame | None = None) -> No
     cfg = cfg or load_config()
     preds = pd.DataFrame(store.read(cfg.path(cfg["ledger"]["predictions_file"])))
     scores = pd.DataFrame(store.read(cfg.path(cfg["ledger"]["scores_file"])))
+    # Shadow (non-gated) models: used for the ensemble's portfolio and charts,
+    # never for the scoreboard.
+    shadow = pd.DataFrame(store.read(cfg.path(cfg["ledger"]["shadow_predictions_file"])))
+    shadow_scores = pd.DataFrame(store.read(cfg.path(cfg["ledger"]["shadow_scores_file"])))
+    all_preds = pd.concat([preds, shadow], ignore_index=True)
+    all_scores = pd.concat([scores, shadow_scores], ignore_index=True)
     vpath = cfg.path(cfg["ledger"]["versions_file"])
     versions = json.loads(vpath.read_text(encoding="utf-8")) if vpath.exists() else {}
     bt_path = cfg.path("results/backtest/summary.json")
     bt = json.loads(bt_path.read_text(encoding="utf-8")) if bt_path.exists() else {}
     as_of = preds["as_of"].max() if len(preds) else "not started"
-    board = live_scoreboard(scores)
-    pf_live = live_portfolio(preds, prices, cfg) if (prices is not None and len(preds)) else None
+    board = live_scoreboard(all_scores)
+    pf_live = (
+        live_portfolio(all_preds, prices, cfg) if (prices is not None and len(all_preds)) else None
+    )
     live_start = pd.Timestamp(preds["as_of"].min()) if len(preds) else None
     by_version_chart(cfg, scores, live_start)
 
@@ -268,8 +305,8 @@ def publish(cfg: Config | None = None, prices: pd.DataFrame | None = None) -> No
     )
     _dump(site / "versions.json", versions)
     _dump(site / "backtest" / "summary.json", bt)
-    if len(preds):
-        _write_live_stocks(preds, scores, cfg, site / "live" / "stocks")
+    if len(all_preds):
+        _write_live_stocks(all_preds, all_scores, cfg, site / "live" / "stocks")
     if pf_live is not None:
         book = pf_live["book"]
         _dump(

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+NICE_TASK = {"direction": "direction", "var1": "next-day volatility", "var5": "5-day volatility"}
 KEEP_METRICS = [
     "accuracy",
     "logloss",
@@ -62,12 +63,13 @@ def promote(path: Path, summary: dict, since: str) -> list[dict]:
         parts = []
         if live:
             parts.append(
-                "live: " + ", ".join(f"{e['model']} v{e['version']} ({e['task']})" for e in live)
+                "live: "
+                + ", ".join(f"{e['model']} v{e['version']} ({NICE_TASK[e['task']]})" for e in live)
             )
         if rej:
             parts.append(
                 "rejected by the gate: "
-                + ", ".join(f"{e['model']} v{e['version']} ({e['task']})" for e in rej)
+                + ", ".join(f"{e['model']} v{e['version']} ({NICE_TASK[e['task']]})" for e in rej)
             )
         data["changelog"].append({"date": since, "text": "; ".join(parts) or "baselines added"})
         path.parent.mkdir(parents=True, exist_ok=True)
