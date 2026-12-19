@@ -77,7 +77,6 @@
       rightPriceScale: { borderColor: css("--line") },
       timeScale: { borderColor: css("--line"), rightOffset: 6, minBarSpacing: 0.5 },
       handleScroll: { vertTouchDrag: false },
-      localization: { priceFormatter: (p) => fmt(p, p < 10 ? 3 : 2) },
     };
   }
 
@@ -164,7 +163,12 @@
     let from = bars[0].time;
     if (back) from = last - back * DAY;
     if (state.range === "YTD") from = Date.UTC(new Date(last * 1000).getUTCFullYear(), 0, 1) / 1000;
-    state.chart.timeScale().setVisibleRange({ from, to: ghostEnd });
+    // Logical indices instead of times, so there is room on the right for the
+    // newest bar's label, the way charting sites leave a gap after the last bar.
+    let fromIdx = bars.findIndex((b) => b.time >= from);
+    if (fromIdx < 0) fromIdx = 0;
+    const extra = ghostEnd > last ? 1 : 0;
+    state.chart.timeScale().setVisibleLogicalRange({ from: fromIdx, to: bars.length - 1 + extra + 3 });
   }
 
   /* ------------------------------------------------------------ legend */
