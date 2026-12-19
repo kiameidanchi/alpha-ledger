@@ -98,3 +98,11 @@ def test_snapshot_hash_detects_tampering(tmp_path):
 def test_live_fred_download():
     df = macro.fetch_fred("DGS10")
     assert len(df) > 10_000
+
+
+def test_fred_multi_series_csv():
+    text = (
+        "observation_date,DGS10,DGS2\n2024-07-03,4.36,4.71\n2024-07-04,.,.\n2024-07-05,4.28,4.60\n"
+    )
+    df = pd.concat([macro.parse_fred_csv(text, s) for s in ["DGS10", "DGS2"]])
+    assert len(df) == 4 and set(df["series"]) == {"DGS10", "DGS2"}

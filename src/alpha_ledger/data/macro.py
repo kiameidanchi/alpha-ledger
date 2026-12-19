@@ -40,9 +40,14 @@ def parse_fred_csv(text: str, series_id: str) -> pd.DataFrame:
 
 
 def fetch_fred(series_id: str, timeout: float = 30, retries: int = 3) -> pd.DataFrame:
-    return parse_fred_csv(
-        get_text(FRED_CSV, params={"id": series_id}, timeout=timeout, retries=retries), series_id
-    )
+    return fetch_fred_many([series_id], timeout, retries)
+
+
+def fetch_fred_many(series_ids: list[str], timeout: float = 30, retries: int = 3) -> pd.DataFrame:
+    """All series in one request. FRED refuses rapid repeated requests, so one
+    combined download is both faster and politer than one call per series."""
+    text = get_text(FRED_CSV, params={"id": ",".join(series_ids)}, timeout=timeout, retries=retries)
+    return pd.concat([parse_fred_csv(text, sid) for sid in series_ids], ignore_index=True)
 
 
 def add_availability(obs: pd.DataFrame, lag_sessions: int) -> pd.DataFrame:

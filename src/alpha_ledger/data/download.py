@@ -26,10 +26,12 @@ def download_all(
     missing = set(all_price_symbols(cfg)) - set(px["ticker"].unique())
     if missing:
         raise RuntimeError(f"No price data for: {sorted(missing)}")
-    frames = []
-    for sid, spec in cfg["data"]["fred"].items():
-        obs = macro.fetch_fred(sid, cfg["data"]["http_timeout"], cfg["data"]["retries"])
-        frames.append(macro.add_availability(obs, int(spec["lag"])))
+    fred = cfg["data"]["fred"]
+    allobs = macro.fetch_fred_many(list(fred), cfg["data"]["http_timeout"], cfg["data"]["retries"])
+    frames = [
+        macro.add_availability(allobs[allobs["series"] == sid], int(spec["lag"]))
+        for sid, spec in fred.items()
+    ]
     mac = pd.concat(frames, ignore_index=True)
     d = store.cache_dir(cfg)
     store.write_table(px, "prices", d)

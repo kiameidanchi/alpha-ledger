@@ -20,5 +20,5 @@ def get_text(url: str, timeout: float = 30, retries: int = 3, params: dict | Non
             return r.text
         except requests.RequestException as e:  # network errors are retried
             last = e
-            time.sleep(2**attempt)
+            time.sleep(5 * 2**attempt)
     raise RuntimeError(f"GET {url} failed after {retries} attempts: {last}")
