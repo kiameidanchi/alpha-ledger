@@ -1,0 +1,42 @@
+name: Data snapshot
+
+# Run by hand from the Actions tab. Downloads the full history on GitHub's
+# servers and attaches it as an artifact, so a backtest can be reproduced
+# from exactly the same data on any machine.
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: "Snapshot label (default: today's UTC date)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --python 3.11
+      - name: Download
+        run: uv run alpha-ledger download
+      - name: Freeze
+        id: freeze
+        run: |
+          LABEL="${{ github.event.inputs.label }}"
+          LABEL="${LABEL:-$(date -u +%Y-%m-%d)}"
+          uv run alpha-ledger snapshot --label "$LABEL"
+          uv run alpha-ledger sample --source "data/snapshots/$LABEL"
+          echo "label=$LABEL" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-${{ steps.freeze.outputs.label }}
+          path: |
+            data/snapshots/${{ steps.freeze.outputs.label }}
+            data/sample
+          retention-days: 30

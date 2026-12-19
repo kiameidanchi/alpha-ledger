@@ -1,0 +1,100 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from alpha_ledger.data import macro, prices, store
+from alpha_ledger.data.yahoo_json import chart_result_to_frame, corporate_actions
+
+
+def test_fred_parse_skips_missing_dots():
+    text = "observation_date,DGS10\n2024-07-03,4.36\n2024-07-04,.\n2024-07-05,4.28\n"
+    df = macro.parse_fred_csv(text, "DGS10")
+    assert list(df["value"]) == [4.36, 4.28]
+
+
+def test_macro_value_not_visible_before_publication():
+    obs = pd.DataFrame(
+        {
+            "obs_date": pd.to_datetime(["2024-07-01", "2024-07-02", "2024-07-03"]),
+            "value": [1.0, 2.0, 3.0],
+            "series": "X",
+        }
+    )
+    pit = macro.add_availability(obs, lag_sessions=2)
+    # 2024-07-03 + 2 sessions skips the July 4 holiday -> 2024-07-08.
+    assert pit.loc[2, "avail_date"] == pd.Timestamp("2024-07-08")
+    dates = pd.DatetimeIndex(
+        pd.to_datetime(["2024-07-02", "2024-07-03", "2024-07-05", "2024-07-08"])
+    )
+    panel = macro.point_in_time_panel(pit, dates)
+    assert np.isnan(panel.loc["2024-07-02", "X"])  # nothing published yet
+    assert panel.loc["2024-07-03", "X"] == 1.0  # 07-01 value, 2 sessions later
+    assert panel.loc["2024-07-05", "X"] == 2.0
+    assert panel.loc["2024-07-08", "X"] == 3.0
+
+
+def test_zero_lag_is_same_day():
+    obs = pd.DataFrame({"obs_date": [pd.Timestamp("2024-07-02")], "value": [5.0], "series": "Y"})
+    assert macro.add_availability(obs, 0).loc[0, "avail_date"] == pd.Timestamp("2024-07-02")
+
+
+def _chart(ts, o, h, lo, c, adj, v):
+    return {
+        "meta": {"exchangeTimezoneName": "America/New_York"},
+        "timestamp": ts,
+        "indicators": {
+            "quote": [{"open": o, "high": h, "low": lo, "close": c, "volume": v}],
+            "adjclose": [{"adjclose": adj}],
+        },
+        "events": {"dividends": {"1720013400": {"amount": 0.5, "date": 1720013400}}},
+    }
+
+
+def test_yahoo_json_dates_are_exchange_local():
+    # 2024-07-03 13:30 UTC = 09:30 New York
+    r = _chart([1720013400], [10], [11], [9], [10.5], [10.2], [1000])
+    df = chart_result_to_frame("AAA", r)
+    assert df.loc[0, "date"] == pd.Timestamp("2024-07-03")
+    assert df.loc[0, "adj_close"] == 10.2
+    ca = corporate_actions({"AAA": r})
+    assert ca.loc[0, "kind"] == "dividend" and ca.loc[0, "date"] == pd.Timestamp("2024-07-03")
+
+
+def test_clean_prices_drops_impossible_rows():
+    df = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04"]),
+            "ticker": "A",
+            "open": [10, 10, 10],
+            "high": [11, 9, 11],
+            "low": [9, 9.5, 9],
+            "close": [10, 10, -1],
+            "adj_close": [10, 10, 10],
+            "volume": [1, 1, 1],
+            "source": "t",
+        }
+    )
+    out = prices.clean_prices(df)
+    assert list(out["date"]) == [pd.Timestamp("2024-01-02")]
+
+
+def test_snapshot_hash_detects_tampering(tmp_path):
+    src = tmp_path / "cache"
+    px = pd.DataFrame({"date": pd.to_datetime(["2024-01-02"]), "ticker": ["A"], "close": [1.0]})
+    store.write_table(px, "prices", src)
+    store.write_table(
+        pd.DataFrame({"obs_date": [pd.Timestamp("2024-01-02")], "value": [1.0]}), "macro", src
+    )
+    snap = store.make_snapshot(src, tmp_path / "snaps", label="2024-01-03")
+    assert store.verify_snapshot(snap)
+    assert json.loads((snap / "manifest.json").read_text())["files"]["prices.parquet"]["rows"] == 1
+    px.assign(close=2.0).to_parquet(snap / "prices.parquet", index=False)
+    assert not store.verify_snapshot(snap)
+
+
+@pytest.mark.network
+def test_live_fred_download():
+    df = macro.fetch_fred("DGS10")
+    assert len(df) > 10_000
