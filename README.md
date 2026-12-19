@@ -8,7 +8,7 @@
 <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-0072B2"></a>
 <img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-0072B2">
 <!-- LEDGER-BADGE:START -->
-<img alt="Last ledger update: not started" src="https://img.shields.io/badge/last%20ledger%20update-not started-0072B2">
+<img alt="Last ledger update: 2026-12-18" src="https://img.shields.io/badge/last%20ledger%20update-2026--12--18-0072B2">
 <!-- LEDGER-BADGE:END -->
 
 <br>
