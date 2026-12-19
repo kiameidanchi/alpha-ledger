@@ -9,8 +9,10 @@ dated before that block's purge gap and nothing else.
 
 from __future__ import annotations
 
+import json
 import logging
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -65,16 +67,66 @@ def folds_for(panel: pd.DataFrame, cfg: Config, end: str | None = None) -> list[
     )
 
 
+def _save_fold(
+    ckpt: Path,
+    idx: int,
+    preds: list[pd.DataFrame],
+    regime: pd.Series | None,
+    models: dict[str, list[Model]],
+) -> None:
+    ckpt.mkdir(parents=True, exist_ok=True)
+    pd.concat(preds, ignore_index=True).to_parquet(ckpt / f"fold-{idx:03d}.parquet", index=False)
+    if regime is not None:
+        regime.rename("regime_high").to_frame().to_parquet(ckpt / f"regime-{idx:03d}.parquet")
+    tuned = {
+        f"{t}:{m.name}": m.best
+        for t, ms in models.items()
+        for m in ms
+        if getattr(m, "best", None) is not None
+    }
+    (ckpt / f"tuned-{idx:03d}.json").write_text(json.dumps(tuned), encoding="utf-8")
+
+
 def run_base_models(
-    panel: pd.DataFrame, models: dict[str, list[Model]], cfg: Config, folds: list[Fold]
+    panel: pd.DataFrame,
+    models: dict[str, list[Model]],
+    cfg: Config,
+    folds: list[Fold],
+    checkpoint: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """Pass 1. Returns (predictions, filtered regime probability by date)."""
+    """Pass 1. Returns (predictions, filtered regime probability by date).
+
+    With ``checkpoint``, each finished fold is saved (predictions, regime and
+    the hyperparameters chosen so far), and a rerun resumes after the last
+    saved fold with the same tuned settings, so an interrupted run gives the
+    same result as an uninterrupted one."""
     gcfg = cfg["models"]["garch"]
     tune_every = int(cfg["validation"].get("tune_every", 1))
     records, regime_parts = [], []
     bench = cfg["universe"]["benchmark"]
+    done = set()
+    if checkpoint is not None and checkpoint.exists():
+        for f in folds:
+            fp = checkpoint / f"fold-{f.index:03d}.parquet"
+            if fp.exists():
+                records.append(pd.read_parquet(fp))
+                rp = checkpoint / f"regime-{f.index:03d}.parquet"
+                if rp.exists():
+                    regime_parts.append(pd.read_parquet(rp)["regime_high"])
+                done.add(f.index)
+        if done:
+            tuned = json.loads((checkpoint / f"tuned-{max(done):03d}.json").read_text())
+            for t, ms in models.items():
+                for m in ms:
+                    if f"{t}:{m.name}" in tuned:
+                        m.best = tuned[f"{t}:{m.name}"]
+            log.info("resuming after fold %d", max(done))
     for fold in folds:
+        if fold.index in done:
+            continue
         t0 = time.time()
+        fold_records = []
+        fold_regime = None
         ctx = FitContext(
             panel=panel,
             train_end=fold.train_dates[-1],
@@ -99,7 +151,8 @@ def run_base_models(
                 mkt_hist.loc[: ctx.train_end].iloc[-cfg["models"]["regime"]["window"] :]
             )
             prob = hmm.filtered_high_prob(mkt_hist)
-            regime_parts.append(prob.reindex(fold.test_dates))
+            fold_regime = prob.reindex(fold.test_dates)
+            regime_parts.append(fold_regime)
         except Exception as e:  # a failed HMM fit leaves the regime input missing
             log.warning("regime fit failed on fold %d: %s", fold.index, e)
 
@@ -108,7 +161,7 @@ def run_base_models(
             for m in ms:
                 m.fit(tr, ctx)
                 pred = m.predict(test, ctx)
-                records.append(
+                fold_records.append(
                     pd.DataFrame(
                         {
                             "date": test["date"].to_numpy(),
@@ -122,6 +175,9 @@ def run_base_models(
                         }
                     )
                 )
+        records.extend(fold_records)
+        if checkpoint is not None:
+            _save_fold(checkpoint, fold.index, fold_records, fold_regime, models)
         log.info(
             "fold %d (%s..%s) done in %.1fs",
             fold.index,

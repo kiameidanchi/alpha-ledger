@@ -52,14 +52,14 @@ def run(
     folds = B.folds_for(panel, cfg, end=end)
     if max_folds:
         folds = folds[:max_folds]
-    preds, regime = B.run_base_models(panel, models, cfg, folds)
+    ckpt = cfg.path("artifacts/backtest/checkpoints") / label.replace(":", "-")
+    preds, regime = B.run_base_models(panel, models, cfg, folds, checkpoint=ckpt)
     ens = B.run_ensemble(
         preds, regime, panel, cfg, folds, min_days=int(cfg["validation"]["ensemble_min_days"])
     )
     allp = B.attach_labels(pd.concat([preds, ens], ignore_index=True), panel)
 
     art = cfg.path("artifacts/backtest")
-    art.mkdir(parents=True, exist_ok=True)
     allp.to_parquet(art / "predictions.parquet", index=False)
     regime.rename("regime_high").to_frame().to_parquet(art / "regime.parquet")
 

@@ -84,12 +84,24 @@ def forecast_path(
     if pos >= len(r):
         return pd.Series(dtype=float)
     res = _model(kind, r, dist).fix(params)
-    method = "analytic" if kind != "egarch" or horizon == 1 else "simulation"
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        fc = res.forecast(horizon=horizon, start=pos, reindex=False, method=method, simulations=200)
-    v = fc.variance.mean(axis=1) / 1e4
-    return v
+        if kind == "egarch" and horizon > 1:
+            # EGARCH has no closed-form multi-step forecast, and simulated paths
+            # can explode for persistent fits (one stock's 5-day forecast reached
+            # 10^5 times its realised variance). Use the one-step forecast and
+            # let log variance revert at the fitted persistence instead:
+            # E[log s2(t+k)] = omega + beta * E[log s2(t+k-1)].
+            fc = res.forecast(horizon=1, start=pos, reindex=False, method="analytic")
+            ls = np.log(fc.variance.iloc[:, 0].to_numpy())
+            omega, beta = float(params["omega"]), float(params["beta[1]"])
+            path = [ls]
+            for _ in range(horizon - 1):
+                path.append(omega + beta * path[-1])
+            v = pd.Series(np.exp(np.vstack(path)).mean(axis=0), index=fc.variance.index)
+            return v / 1e4
+        fc = res.forecast(horizon=horizon, start=pos, reindex=False, method="analytic")
+    return fc.variance.mean(axis=1) / 1e4
 
 
 class GarchVol(Model):

@@ -68,8 +68,9 @@ def evaluate_task(preds: pd.DataFrame, task: str) -> pd.DataFrame:
 
 def passes_gate(row: pd.Series, task: str, gate: dict) -> bool:
     """A model may enter the live ledger if it beats its reference with
-    statistical support. Baselines always enter: they are the yardstick."""
-    if row["family"] == "baseline":
+    statistical support. Baselines and the reference itself always enter:
+    they are the yardstick."""
+    if row["family"] == "baseline" or row.name == row["reference"]:
         return True
     if task == "direction":
         ratio_ok = row["logloss_ratio"] < gate["direction_max_logloss_ratio"]
