@@ -27,7 +27,7 @@ Over 13 years of walk-forward testing, no model predicted the **direction** of t
 
 A third question, **which stock beats the market tomorrow**, sits in between. As calibrated probabilities the forecasts are no better than a coin flip (log-loss ratio 0.9998, p = 0.21), so they stay in the shadow ledger. As a *ranking* they carry a small, steady signal: a daily rank correlation (IC) of 0.023 with t = 5.3, worth 14.6% a year before costs for a top-five minus bottom-five book. Part of that is survivorship, since a model that only knows each stock's past up-rate already reaches an IC of 0.016. The live ledger will say how much is left.
 
-**See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks.
+**See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks. The [research dashboard](https://kiameidanchi.github.io/alpha-ledger/) has the scoreboard, every model version and the simulated portfolio.
 
 <!-- SCOREBOARD:START -->
 *The live record starts with the session of 2026-12-21. Until then, the right-hand column is the backtest.*

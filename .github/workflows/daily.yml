@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to start the Dashboard workflow after committing
 
 concurrency:
   group: daily-ledger
@@ -110,3 +111,9 @@ jobs:
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           git commit -m "[ledger] scores, news and dashboard update"
           for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
+      # Commits pushed with the job's own token don't start other workflows,
+      # so the dashboard deploy is started explicitly.
+      - name: Publish the dashboard
+        if: steps.session.outputs.run == 'true'
+        continue-on-error: true
+        run: gh workflow run pages.yml --ref main
