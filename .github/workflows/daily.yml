@@ -41,7 +41,14 @@ jobs:
         run: uv sync --frozen --extra dev --python 3.11
       - name: Trading day?
         id: session
-        run: uv run alpha-ledger is-session && echo "run=true" >> "$GITHUB_OUTPUT" || echo "run=false" >> "$GITHUB_OUTPUT"
+        # Scheduled runs skip weekends and holidays. A manual run always goes
+        # ahead: the job is idempotent and predicts for the next session.
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || uv run alpha-ledger is-session; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Fetch the live model bundle
         if: steps.session.outputs.run == 'true'
         run: |
