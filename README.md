@@ -33,6 +33,7 @@ Over 13 years of walk-forward testing, no model predicted the **direction** of t
 | Next-day direction, accuracy | Ensemble (shadow) | 0 | pending | pending (Momentum) | 52.8% |
 | Next-day volatility, QLIKE | Ensemble | 0 | pending | pending (GARCH(1,1)) | 0.397 |
 | 5-day volatility, QLIKE | Ensemble | 0 | pending | pending (GARCH(1,1)) | 0.288 |
+| Beats the market (v2), accuracy | Ensemble (shadow) | 0 | pending | pending (Coin flip) | 50.5% |
 
 Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its calls are still logged before the open, in a separate ledger, but it doesn't count as live.
 
@@ -57,6 +58,9 @@ Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its ca
 | 5-day volatility | LightGBM v1 | 2026-12-21 | 0 | pending | pending | 0.292 |
 | 5-day volatility | Ridge v1 | 2026-12-21 | 0 | pending | pending | 0.305 |
 | 5-day volatility | Yesterday's vol v1 | 2026-12-21 | 0 | pending | pending | 0.775 |
+| Beats the market (v2) | Coin flip v1 | 2026-12-21 | 0 | pending | pending | 49.8% |
+| Beats the market (v2) | Historical up-rate v1 | 2026-12-21 | 0 | pending | pending | 50.7% |
+| Beats the market (v2) | Momentum v1 | 2026-12-21 | 0 | pending | pending | 49.7% |
 
 </details>
 
@@ -67,6 +71,7 @@ Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its ca
 <details>
 <summary>Model version changelog</summary>
 
+- `2026-12-21` rejected by the gate: ensemble v1 (beats the market), logistic_l2 v1 (beats the market), lgbm_direction v1 (beats the market)
 - `2026-12-21` live: ensemble v1 (next-day volatility), lgbm_logvar v1 (next-day volatility), ridge_logvar v1 (next-day volatility), egarch v1 (next-day volatility), garch11 v1 (next-day volatility), ensemble v1 (5-day volatility), lgbm_logvar v1 (5-day volatility), ridge_logvar v1 (5-day volatility), garch11 v1 (5-day volatility); rejected by the gate: ensemble v1 (direction), logistic_l2 v1 (direction), lgbm_direction v1 (direction), har_rv v1 (next-day volatility), gjr_garch v1 (next-day volatility), har_rv v1 (5-day volatility), egarch v1 (5-day volatility), gjr_garch v1 (5-day volatility)
 
 </details>
