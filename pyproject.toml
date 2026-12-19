@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "alpha-ledger"
+version = "0.1.0"
+description = "A live, public, unfakeable test of whether machine learning can predict US stocks."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "kiameidanchi" }]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scipy>=1.13",
+    "scikit-learn>=1.5",
+    "lightgbm>=4.5",
+    "arch>=7.0",
+    "statsmodels>=0.14",
+    "hmmlearn>=0.3.2",
+    "yfinance>=0.2.50",
+    "exchange-calendars>=4.5",
+    "requests>=2.32",
+    "pyyaml>=6.0",
+    "matplotlib>=3.9",
+    "pyarrow>=16",
+    "onnxruntime>=1.19",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "pre-commit>=3.8", "mypy>=1.11", "playwright>=1.47"]
+# Deep learning training (GPU machine). Install torch from the PyTorch index, see docs/gpu-training.md.
+deep = ["torch>=2.7", "onnx>=1.16", "onnxscript>=0.1"]
+# News sentiment (live only). FinBERT runs on CPU.
+news = ["transformers>=4.44", "torch>=2.7"]
+
+[project.scripts]
+alpha-ledger = "alpha_ledger.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/alpha_ledger"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "NPY", "PD002", "RUF"]
+ignore = ["N803", "N806", "RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "network: needs internet (skipped offline)",
+    "slow: takes more than a few seconds",
+    "torch: needs PyTorch installed",
+]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true

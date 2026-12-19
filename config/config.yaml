@@ -1,0 +1,159 @@
+# alpha-ledger configuration. Every tunable number in the project lives here.
+
+project:
+  seed: 20261219
+  timezone: America/New_York
+  exchange: XNYS
+
+universe:
+  benchmark: SPY
+  tickers: [SPY, AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, BRK-B, JPM, V,
+            UNH, XOM, JNJ, PG, MA, HD, COST, AVGO, LLY, NFLX]
+  # GICS-style sector labels, used for sector context features.
+  sectors:
+    SPY: Index
+    AAPL: Tech
+    MSFT: Tech
+    NVDA: Tech
+    AVGO: Tech
+    AMZN: ConsumerDisc
+    TSLA: ConsumerDisc
+    HD: ConsumerDisc
+    GOOGL: Communication
+    META: Communication
+    NFLX: Communication
+    BRK-B: Financials
+    JPM: Financials
+    V: Financials
+    MA: Financials
+    UNH: HealthCare
+    JNJ: HealthCare
+    LLY: HealthCare
+    XOM: Energy
+    PG: Staples
+    COST: Staples
+
+data:
+  start: "2005-01-03"
+  cache_dir: data/cache
+  snapshot_dir: data/snapshots
+  sample_dir: data/sample
+  sample_start: "2021-01-04"
+  sample_end: "2023-12-29"
+  sample_tickers: [SPY, AAPL, MSFT, JPM, XOM]
+  market_series:
+    VIX: "^VIX"
+    DXY: "DX-Y.NYB"
+  # Days to lag each market series. VIX settles 16:15 ET, before the daily run.
+  # The dollar index settles after 17:00 ET, so it is lagged a full day.
+  market_lag_days:
+    VIX: 0
+    DXY: 1
+  # FRED series, downloaded from the public CSV endpoint (no key).
+  # Only market-observed series that are never revised after release.
+  # lag = publication delay in business days + safety margin.
+  fred:
+    DGS10: {lag: 2, desc: "10-year Treasury constant maturity yield"}
+    DGS2: {lag: 2, desc: "2-year Treasury constant maturity yield"}
+    DGS3MO: {lag: 2, desc: "3-month Treasury constant maturity yield"}
+    BAA10Y: {lag: 2, desc: "Moody's Baa corporate yield minus 10-year Treasury"}
+  http_timeout: 30
+  retries: 3
+
+news:
+  source: gdelt
+  model: ProsusAI/finbert
+  max_headlines_per_ticker: 50
+  query_names:
+    SPY: "\"S&P 500\""
+    AAPL: "Apple"
+    MSFT: "Microsoft"
+    NVDA: "Nvidia"
+    AMZN: "Amazon"
+    GOOGL: "Alphabet OR Google"
+    META: "\"Meta Platforms\""
+    TSLA: "Tesla"
+    BRK-B: "\"Berkshire Hathaway\""
+    JPM: "JPMorgan"
+    V: "\"Visa Inc\""
+    UNH: "UnitedHealth"
+    XOM: "ExxonMobil"
+    JNJ: "\"Johnson & Johnson\""
+    PG: "\"Procter & Gamble\""
+    MA: "Mastercard"
+    HD: "\"Home Depot\""
+    COST: "Costco"
+    AVGO: "Broadcom"
+    LLY: "\"Eli Lilly\""
+    NFLX: "Netflix"
+
+features:
+  return_windows: [1, 2, 5, 10, 21, 63, 126, 252]
+  vol_windows: [5, 21, 63]
+  volume_windows: [5, 21]
+  ewma_lambda: 0.94
+  har_windows: [1, 5, 22]
+
+labels:
+  # Volatility targets use a daily variance proxy: squared overnight gap plus
+  # the Garman-Klass intraday estimator.
+  vol_horizons: [1, 5]
+
+validation:
+  first_test_date: "2012-01-03"
+  refit_every: 63          # trading days between refits (about one quarter)
+  purge_days: 5            # longest label horizon
+  embargo_days: 5
+  inner_folds: 4           # purged k-fold inside each training window
+  min_train_days: 1000
+
+models:
+  logistic:
+    C_grid: [0.001, 0.01, 0.1, 1.0]
+  ridge:
+    alpha_grid: [0.1, 1.0, 10.0, 100.0]
+  lightgbm:
+    grid:
+      - {num_leaves: 15, learning_rate: 0.03, n_estimators: 300, min_child_samples: 200}
+      - {num_leaves: 31, learning_rate: 0.03, n_estimators: 300, min_child_samples: 500}
+    common: {subsample: 0.8, subsample_freq: 1, colsample_bytree: 0.8, reg_lambda: 1.0}
+  garch:
+    window: 1500             # trading days of returns used for each fit
+    dist: t
+  regime:
+    n_states: 2
+    window: 2500
+  deep:
+    seq_len: 63
+    hidden: 64
+    layers: 2
+    dropout: 0.1
+    epochs: 30
+    batch_size: 512
+    lr: 0.001
+    tiny: {seq_len: 10, hidden: 8, layers: 1, epochs: 1, batch_size: 64}
+
+gate:
+  # A model version enters the live ledger only if its walk-forward backtest
+  # beats its baseline on these checks.
+  direction_max_logloss_ratio: 1.0     # model log loss / best direction baseline
+  vol_max_qlike_ratio: 1.0             # model QLIKE / GARCH QLIKE
+
+portfolio:
+  initial_capital: 10000
+  cost_bps: 5
+  slippage_bps: 5
+  target_vol: 0.15            # annualised, whole portfolio
+  max_weight: 0.20
+  entry_threshold: 0.52       # minimum P(up) to hold a stock
+  rebalance_band: 0.02        # skip trades smaller than this weight change
+
+ledger:
+  dir: ledger
+  predictions_file: ledger/predictions.csv
+  scores_file: ledger/scores.csv
+  versions_file: ledger/model_versions.json
+
+site:
+  dir: site
+  data_dir: site/data

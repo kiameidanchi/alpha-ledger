@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# Data cache, snapshots and model weights stay local
+data/cache/
+data/snapshots/
+data/downloads/
+artifacts/
+models/weights/
+*.onnx
+*.pt
+*.ckpt
+!models/weights/live/*.onnx
+
+# Private files. These live outside the repo and must never be committed.
+GUIDE.md
+DECISIONS.md
+NOTES.md
+notes*.md
+TODO.md
+todo*.md
+interview*.md
+*private*
+worklog*
+*.log
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Tooling output
+.playwright/
+test-results/
+_to_delete/
