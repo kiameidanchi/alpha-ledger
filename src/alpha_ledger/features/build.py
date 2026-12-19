@@ -144,17 +144,30 @@ def build_features(
     df.loc[~is_stock, ["sector_ret_5", "sector_ret_21"]] = df.loc[~is_stock, ["ret_5", "ret_21"]]
     df.loc[~is_stock, ["ex_sector_ret_5", "ex_sector_ret_21"]] = 0.0
 
-    # VIX and dollar index, lagged by when they are actually known.
+    # Market series, each lagged by when it is actually known at our run time.
     dates = pd.DatetimeIndex(sorted(df["date"].unique()))
     mkt = pd.DataFrame(index=dates)
+    series = {}
     for name, sym in market.items():
         s = px[px["ticker"] == sym].set_index("date")["adj_close"].reindex(dates).ffill()
-        s = s.shift(int(lags.get(name, 0)))
-        mkt[f"{name.lower()}_level"] = np.log(s)
-        mkt[f"{name.lower()}_chg_5"] = np.log(s / s.shift(5))
-    mkt["vix_minus_rv"] = np.exp(mkt["vix_level"]) / 100 / np.sqrt(252) - ctx["mkt_vol_21"].reindex(
-        dates
-    )
+        series[name] = s.shift(int(lags.get(name, 0)))
+    if "VIX" in series:
+        vix = series["VIX"]
+        mkt["vix_level"] = np.log(vix)
+        mkt["vix_chg_5"] = np.log(vix / vix.shift(5))
+        # Implied minus realised daily vol: the variance risk premium.
+        mkt["vix_minus_rv"] = vix / 100 / np.sqrt(252) - ctx["mkt_vol_21"].reindex(dates)
+    if "DXY" in series:
+        dxy = series["DXY"]
+        mkt["dxy_chg_5"] = np.log(dxy / dxy.shift(5))
+        mkt["dxy_chg_21"] = np.log(dxy / dxy.shift(21))
+    if {"HYG", "LQD", "IEF"} <= set(series):
+        for leg in ["HYG", "LQD"]:
+            for w in [5, 21]:
+                rel = np.log(series[leg] / series[leg].shift(w)) - np.log(
+                    series["IEF"] / series["IEF"].shift(w)
+                )
+                mkt[f"credit_{leg.lower()}_ief_{w}"] = rel
 
     if macro is not None and len(macro):
         pit = point_in_time_panel(macro, dates)

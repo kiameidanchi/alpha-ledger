@@ -56,7 +56,7 @@ def make_synthetic_macro(prices: pd.DataFrame, seed: int = 3) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     dates = pd.DatetimeIndex(sorted(prices["date"].unique()))
     out = []
-    for sid, spec in cfg["data"]["fred"].items():
+    for sid, spec in cfg["data"]["macro"].items():
         obs = pd.DataFrame(
             {
                 "obs_date": dates,

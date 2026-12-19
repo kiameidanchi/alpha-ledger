@@ -44,19 +44,26 @@ data:
   market_series:
     VIX: "^VIX"
     DXY: "DX-Y.NYB"
-  # Days to lag each market series. VIX settles 16:15 ET, before the daily run.
-  # The dollar index settles after 17:00 ET, so it is lagged a full day.
+    HYG: "HYG"      # high-yield corporate bond ETF (credit risk appetite)
+    LQD: "LQD"      # investment-grade corporate bond ETF
+    IEF: "IEF"      # 7-10 year Treasury ETF (rate-only comparison leg)
+  # Days to lag each market series. VIX settles 16:15 ET and the bond ETFs
+  # close at 16:00 ET, both before the daily run. The dollar index settles
+  # after 17:00 ET, so it is lagged a full day.
   market_lag_days:
     VIX: 0
     DXY: 1
-  # FRED series, downloaded from the public CSV endpoint (no key).
-  # Only market-observed series that are never revised after release.
-  # lag = publication delay in business days + safety margin.
-  fred:
+    HYG: 0
+    LQD: 0
+    IEF: 0
+  # Treasury constant-maturity yields. Source: the US Treasury's daily par
+  # yield curve CSV (the same numbers FRED republishes under these IDs), with
+  # FRED's public CSV as fallback. Market observations, never revised.
+  # lag = publication delay in sessions (1) + one session of safety margin.
+  macro:
     DGS10: {lag: 2, desc: "10-year Treasury constant maturity yield"}
     DGS2: {lag: 2, desc: "2-year Treasury constant maturity yield"}
     DGS3MO: {lag: 2, desc: "3-month Treasury constant maturity yield"}
-    BAA10Y: {lag: 2, desc: "Moody's Baa corporate yield minus 10-year Treasury"}
   http_timeout: 30
   retries: 3
 

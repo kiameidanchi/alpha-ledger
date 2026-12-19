@@ -106,3 +106,17 @@ def test_fred_multi_series_csv():
     )
     df = pd.concat([macro.parse_fred_csv(text, s) for s in ["DGS10", "DGS2"]])
     assert len(df) == 4 and set(df["series"]) == {"DGS10", "DGS2"}
+
+
+def test_treasury_csv_parse():
+    from alpha_ledger.data.treasury import parse_year
+
+    text = (
+        'Date,"1 Mo","3 Mo","2 Yr","10 Yr","30 Yr"\n'
+        "07/05/2024,5.49,5.46,4.60,4.28,4.47\n07/03/2024,5.48,5.47,4.71,4.36,4.55\n"
+    )
+    df = parse_year(text)
+    v = df.set_index(["series", "obs_date"])["value"]
+    assert v[("DGS10", pd.Timestamp("2024-07-03"))] == 4.36
+    assert v[("DGS3MO", pd.Timestamp("2024-07-05"))] == 5.46
+    assert set(df["series"]) == {"DGS10", "DGS2", "DGS3MO"}

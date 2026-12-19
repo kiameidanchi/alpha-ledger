@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from alpha_ledger.config import Config, load_config
-from alpha_ledger.data import macro, prices, store
+from alpha_ledger.data import macro, prices, store, treasury
 
 log = logging.getLogger(__name__)
 
@@ -26,11 +26,11 @@ def download_all(
     missing = set(all_price_symbols(cfg)) - set(px["ticker"].unique())
     if missing:
         raise RuntimeError(f"No price data for: {sorted(missing)}")
-    fred = cfg["data"]["fred"]
-    allobs = macro.fetch_fred_many(list(fred), cfg["data"]["http_timeout"], cfg["data"]["retries"])
+    spec = cfg["data"]["macro"]
+    allobs = fetch_macro(list(spec), int(start[:4]), cfg)
     frames = [
-        macro.add_availability(allobs[allobs["series"] == sid], int(spec["lag"]))
-        for sid, spec in fred.items()
+        macro.add_availability(allobs[allobs["series"] == sid], int(s["lag"]))
+        for sid, s in spec.items()
     ]
     mac = pd.concat(frames, ignore_index=True)
     d = store.cache_dir(cfg)
@@ -38,6 +38,25 @@ def download_all(
     store.write_table(mac, "macro", d)
     log.info("Cached %d price rows and %d macro rows in %s", len(px), len(mac), d)
     return px, mac
+
+
+def fetch_macro(
+    series: list[str], first_year: int, cfg: Config, last_year: int | None = None
+) -> pd.DataFrame:
+    """Treasury feed first; FRED's CSV as fallback if the Treasury feed fails."""
+    last_year = last_year or pd.Timestamp.now(tz="UTC").year
+    timeout, retries = cfg["data"]["http_timeout"], cfg["data"]["retries"]
+    try:
+        obs = treasury.fetch_years(first_year, last_year, timeout, retries)
+        obs["source"] = "treasury"
+    except RuntimeError as e:
+        log.warning("Treasury feed failed (%s); trying FRED", e)
+        obs = macro.fetch_fred_many(series, timeout, retries)
+        obs["source"] = "fred"
+    missing = set(series) - set(obs["series"])
+    if missing:
+        raise RuntimeError(f"No macro data for {sorted(missing)}")
+    return obs[obs["series"].isin(series)]
 
 
 def build_sample(source_dir: Path, cfg: Config | None = None) -> Path:
