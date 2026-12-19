@@ -1,0 +1,431 @@
+{
+  "fit_id": "2026-12-11",
+  "bundle_sha256": "922831e043d2f45646ab2b4e5c8ee89c68db1ea691c6fe18b3adcb9c13c15d3a",
+  "release_tag": "model-2026-12-11",
+  "models": {
+    "direction": [
+      {
+        "name": "always_up",
+        "version": "1",
+        "task": "direction",
+        "family": "baseline",
+        "settings": {},
+        "config_hash": "4027439ab117"
+      },
+      {
+        "name": "hist_up_rate",
+        "version": "1",
+        "task": "direction",
+        "family": "baseline",
+        "settings": {},
+        "config_hash": "77c6493d488e"
+      },
+      {
+        "name": "momentum",
+        "version": "1",
+        "task": "direction",
+        "family": "baseline",
+        "settings": {
+          "window": 21
+        },
+        "config_hash": "e6006bf9bcee"
+      },
+      {
+        "name": "logistic_l2",
+        "version": "1",
+        "task": "direction",
+        "family": "classic_ml",
+        "settings": {
+          "grid": [
+            {
+              "C": 0.001
+            },
+            {
+              "C": 0.01
+            },
+            {
+              "C": 0.1
+            },
+            {
+              "C": 1.0
+            }
+          ],
+          "cv": {
+            "k": 4,
+            "purge": 5,
+            "embargo": 5
+          },
+          "n_features": 71
+        },
+        "config_hash": "2e4fd482eda4"
+      },
+      {
+        "name": "lgbm_direction",
+        "version": "1",
+        "task": "direction",
+        "family": "classic_ml",
+        "settings": {
+          "grid": [
+            {
+              "num_leaves": 15,
+              "learning_rate": 0.03,
+              "n_estimators": 300,
+              "min_child_samples": 200
+            },
+            {
+              "num_leaves": 31,
+              "learning_rate": 0.03,
+              "n_estimators": 300,
+              "min_child_samples": 500
+            }
+          ],
+          "cv": {
+            "k": 4,
+            "purge": 5,
+            "embargo": 5
+          },
+          "n_features": 73,
+          "common": {
+            "subsample": 0.8,
+            "subsample_freq": 1,
+            "colsample_bytree": 0.8,
+            "reg_lambda": 1.0
+          }
+        },
+        "config_hash": "7e08b0d93325"
+      }
+    ],
+    "var1": [
+      {
+        "name": "yesterday_vol",
+        "version": "1",
+        "task": "var1",
+        "family": "baseline",
+        "settings": {
+          "input": "var_d",
+          "scale": "train mean ratio"
+        },
+        "config_hash": "23982fffcede"
+      },
+      {
+        "name": "ewma_vol",
+        "version": "1",
+        "task": "var1",
+        "family": "baseline",
+        "settings": {
+          "input": "ewma_var",
+          "scale": "train mean ratio"
+        },
+        "config_hash": "2d3d2c547496"
+      },
+      {
+        "name": "garch11",
+        "version": "1",
+        "task": "var1",
+        "family": "volatility",
+        "settings": {
+          "kind": "garch",
+          "window": 1500,
+          "dist": "t",
+          "vol": "GARCH",
+          "p": 1,
+          "o": 0,
+          "q": 1
+        },
+        "config_hash": "99c181e097dd"
+      },
+      {
+        "name": "gjr_garch",
+        "version": "1",
+        "task": "var1",
+        "family": "volatility",
+        "settings": {
+          "kind": "gjr",
+          "window": 1500,
+          "dist": "t",
+          "vol": "GARCH",
+          "p": 1,
+          "o": 1,
+          "q": 1
+        },
+        "config_hash": "0f7f8ba4ef6a"
+      },
+      {
+        "name": "egarch",
+        "version": "1",
+        "task": "var1",
+        "family": "volatility",
+        "settings": {
+          "kind": "egarch",
+          "window": 1500,
+          "dist": "t",
+          "vol": "EGARCH",
+          "p": 1,
+          "o": 1,
+          "q": 1
+        },
+        "config_hash": "a2830905e81f"
+      },
+      {
+        "name": "har_rv",
+        "version": "1",
+        "task": "var1",
+        "family": "volatility",
+        "settings": {
+          "regressors": [
+            "har_d",
+            "har_w",
+            "har_m"
+          ],
+          "estimator": "OLS per stock"
+        },
+        "config_hash": "df78ec38c841"
+      },
+      {
+        "name": "ridge_logvar",
+        "version": "1",
+        "task": "var1",
+        "family": "classic_ml",
+        "settings": {
+          "grid": [
+            {
+              "alpha": 0.1
+            },
+            {
+              "alpha": 1.0
+            },
+            {
+              "alpha": 10.0
+            },
+            {
+              "alpha": 100.0
+            }
+          ],
+          "cv": {
+            "k": 4,
+            "purge": 5,
+            "embargo": 5
+          },
+          "n_features": 71
+        },
+        "config_hash": "ffc28e98353f"
+      },
+      {
+        "name": "lgbm_logvar",
+        "version": "1",
+        "task": "var1",
+        "family": "classic_ml",
+        "settings": {
+          "grid": [
+            {
+              "num_leaves": 15,
+              "learning_rate": 0.03,
+              "n_estimators": 300,
+              "min_child_samples": 200
+            },
+            {
+              "num_leaves": 31,
+              "learning_rate": 0.03,
+              "n_estimators": 300,
+              "min_child_samples": 500
+            }
+          ],
+          "cv": {
+            "k": 4,
+            "purge": 5,
+            "embargo": 5
+          },
+          "n_features": 73,
+          "common": {
+            "subsample": 0.8,
+            "subsample_freq": 1,
+            "colsample_bytree": 0.8,
+            "reg_lambda": 1.0
+          }
+        },
+        "config_hash": "bb8c21690ef0"
+      }
+    ],
+    "var5": [
+      {
+        "name": "yesterday_vol",
+        "version": "1",
+        "task": "var5",
+        "family": "baseline",
+        "settings": {
+          "input": "var_d",
+          "scale": "train mean ratio"
+        },
+        "config_hash": "3f5cf707eca2"
+      },
+      {
+        "name": "ewma_vol",
+        "version": "1",
+        "task": "var5",
+        "family": "baseline",
+        "settings": {
+          "input": "ewma_var",
+          "scale": "train mean ratio"
+        },
+        "config_hash": "4a478b595b08"
+      },
+      {
+        "name": "garch11",
+        "version": "1",
+        "task": "var5",
+        "family": "volatility",
+        "settings": {
+          "kind": "garch",
+          "window": 1500,
+          "dist": "t",
+          "vol": "GARCH",
+          "p": 1,
+          "o": 0,
+          "q": 1
+        },
+        "config_hash": "514f79623e5e"
+      },
+      {
+        "name": "gjr_garch",
+        "version": "1",
+        "task": "var5",
+        "family": "volatility",
+        "settings": {
+          "kind": "gjr",
+          "window": 1500,
+          "dist": "t",
+          "vol": "GARCH",
+          "p": 1,
+          "o": 1,
+          "q": 1
+        },
+        "config_hash": "5ec1498078da"
+      },
+      {
+        "name": "egarch",
+        "version": "1",
+        "task": "var5",
+        "family": "volatility",
+        "settings": {
+          "kind": "egarch",
+          "window": 1500,
+          "dist": "t",
+          "vol": "EGARCH",
+          "p": 1,
+          "o": 1,
+          "q": 1
+        },
+        "config_hash": "83ebcea349e1"
+      },
+      {
+        "name": "har_rv",
+        "version": "1",
+        "task": "var5",
+        "family": "volatility",
+        "settings": {
+          "regressors": [
+            "har_d",
+            "har_w",
+            "har_m"
+          ],
+          "estimator": "OLS per stock"
+        },
+        "config_hash": "04f756f20e72"
+      },
+      {
+        "name": "ridge_logvar",
+        "version": "1",
+        "task": "var5",
+        "family": "classic_ml",
+        "settings": {
+          "grid": [
+            {
+              "alpha": 0.1
+            },
+            {
+              "alpha": 1.0
+            },
+            {
+              "alpha": 10.0
+            },
+            {
+              "alpha": 100.0
+            }
+          ],
+          "cv": {
+            "k": 4,
+            "purge": 5,
+            "embargo": 5
+          },
+          "n_features": 71
+        },
+        "config_hash": "719a16db488d"
+      },
+      {
+        "name": "lgbm_logvar",
+        "version": "1",
+        "task": "var5",
+        "family": "classic_ml",
+        "settings": {
+          "grid": [
+            {
+              "num_leaves": 15,
+              "learning_rate": 0.03,
+              "n_estimators": 300,
+              "min_child_samples": 200
+            },
+            {
+              "num_leaves": 31,
+              "learning_rate": 0.03,
+              "n_estimators": 300,
+              "min_child_samples": 500
+            }
+          ],
+          "cv": {
+            "k": 4,
+            "purge": 5,
+            "embargo": 5
+          },
+          "n_features": 73,
+          "common": {
+            "subsample": 0.8,
+            "subsample_freq": 1,
+            "colsample_bytree": 0.8,
+            "reg_lambda": 1.0
+          }
+        },
+        "config_hash": "7296bb5bad06"
+      }
+    ]
+  },
+  "ensemble_weights": {
+    "direction": {
+      "hist_up_rate": 0.10032758380039987,
+      "lgbm_direction": 0.055128710140444265,
+      "logistic_l2": 0.3058740149780455,
+      "momentum": -0.028473179185081486,
+      "regime_high": 0.0055032967865703,
+      "regime_x_mom": -0.01814778693050731
+    },
+    "var1": {
+      "egarch": 0.1032962030589475,
+      "ewma_vol": -0.059913199891179866,
+      "garch11": -0.04546556480521822,
+      "gjr_garch": -0.00021846323616545317,
+      "har_rv": 0.029753522136651552,
+      "lgbm_logvar": 0.8413674736487622,
+      "ridge_logvar": 0.1478932414814355,
+      "yesterday_vol": 0.022399774523140997
+    },
+    "var5": {
+      "egarch": 0.13618676012708825,
+      "ewma_vol": -0.03429066504823705,
+      "garch11": -0.11674025726180592,
+      "gjr_garch": 0.038403275000515144,
+      "har_rv": 0.10071939467453486,
+      "lgbm_logvar": 0.601216093631495,
+      "ridge_logvar": 0.25980842829152445,
+      "yesterday_vol": 0.052151566881821966
+    }
+  }
+}
