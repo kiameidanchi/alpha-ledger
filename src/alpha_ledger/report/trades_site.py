@@ -169,6 +169,46 @@ def _tail(payload: dict, n: int) -> dict:
     return out
 
 
+def live_status(preds: pd.DataFrame, last_session: pd.Timestamp) -> dict:
+    """How far the live record has got.
+
+    ``live_days`` counts sessions with a live forecast, including one published
+    for a session that hasn't happened yet. ``live_scored_days`` counts only the
+    sessions that have closed, so the page can say "Live from" before the first
+    one and "Live since" after it.
+    """
+    as_of = pd.to_datetime(preds.loc[preds["source"] == "live", "as_of"]).drop_duplicates()
+    if as_of.empty:
+        return {"live_days": 0, "live_scored_days": 0, "first_live": None}
+    # A forecast made after the close of as_of is for the next session, which
+    # has closed once as_of is before the last session in the price data.
+    return {
+        "live_days": len(as_of),
+        "live_scored_days": int((as_of < pd.Timestamp(last_session)).sum()),
+        # The first session that had a live forecast published before it opened.
+        "first_live": str(cal.next_session(as_of.min()).date()),
+    }
+
+
+def backtest_headline(path: Path) -> dict | None:
+    """The volatility result against GARCH(1,1), from results/backtest/summary.json."""
+    if not path.exists():
+        return None
+    tasks = json.loads(path.read_text(encoding="utf-8")).get("tasks", {})
+    out = {}
+    for task in ("var1", "var5"):
+        row = next((r for r in tasks.get(task, []) if r.get("model") == "ensemble"), None)
+        if row is None or row.get("reference") != "garch11":
+            continue
+        out[task] = {
+            "vs_garch": _r(row["qlike_ratio"] - 1, 4),
+            "dm_t": _r(row["dm_stat"], 2),
+            "start": str(row["start"])[:10],
+            "end": str(row["end"])[:10],
+        }
+    return out or None
+
+
 def summary(
     payloads: dict[str, dict], preds: pd.DataFrame, prices: pd.DataFrame, bench: str
 ) -> dict:
@@ -247,15 +287,11 @@ def summary(
             if ok.sum() > 5:
                 ics.append(g[ok].rank().corr(r[ok].rank()))
         boards["ic_252"] = _r(np.nanmean(ics)) if ics else None
-    live = preds["source"] == "live"
+    last_session = prices["date"].max()
     return {
         "updated_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-        "last_session": str(prices["date"].max().date()),
-        "live_days": int(preds.loc[live, "as_of"].nunique()),
-        # The first session that had a live forecast published before it opened.
-        "first_live": (
-            str(cal.next_session(preds.loc[live, "as_of"].min()).date()) if live.any() else None
-        ),
+        "last_session": str(last_session.date()),
+        **live_status(preds, last_session),
         "coverage_1s": _r(np.mean(cov1)) if cov1 else None,
         "coverage_2s": _r(np.mean(cov2)) if cov2 else None,
         "hit_rate": _r(np.mean(hits)) if hits else None,
@@ -298,6 +334,7 @@ def build(
     meta = summary(
         payloads, preds, prices[prices["ticker"].isin(cfg.tickers)], cfg["universe"]["benchmark"]
     )
+    meta["backtest"] = backtest_headline(cfg.path("results/backtest/summary.json"))
 
     def dump(path: Path, obj) -> None:
         path.write_text(json.dumps(obj, separators=(",", ":"), allow_nan=False), encoding="utf-8")

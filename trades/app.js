@@ -301,6 +301,10 @@
     return i >= 0 ? { rank: i + 1, of: rows.length } : null;
   }
 
+  function yearsOf(bt) {
+    return Math.floor((Date.parse(bt.end) - Date.parse(bt.start)) / (365.25 * 864e5));
+  }
+
   function renderCards(d) {
     const n = d.next;
     const t = state.index.tickers.find((x) => x.ticker === state.symbol) || {};
@@ -312,17 +316,22 @@
       const day = new Date(n.t * 1000).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
       const lo1 = n.base * Math.exp(-n.sigma), hi1 = n.base * Math.exp(n.sigma);
       const r = rankOf(state.symbol);
-      html += `<div class="card"><h3><span>Next session · ${esc(day)}</span><span>${n.source === "live" ? "live" : "backtest"}</span></h3>` +
-        `<div class="big ${up ? "g-up" : "g-down"}">${up ? "▲" : "▼"} ${(100 * n.p).toFixed(1)}%<small>chance of closing higher</small></div>` +
-        `<div class="meter" aria-hidden="true"><i style="background:${up ? gu : gd};${up ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%`}"></i><b></b></div>` +
-        `<div class="meter-scale"><span>down</span><span>coin flip</span><span>up</span></div>` +
-        `<dl class="kv"><dt>Beats SPY</dt><dd class="num">${n.rel == null ? "–" : `${(100 * n.rel).toFixed(1)}%`}${r ? ` · #${r.rank} of ${r.of}` : ""}</dd>` +
-        `<dt>Made after the close of</dt><dd class="num">${esc(n.as_of)}</dd></dl></div>`;
-      html += `<div class="card"><h3><span>Expected range</span><span class="num">±${(100 * n.sigma).toFixed(2)}%</span></h3>` +
+      const bt = state.index.backtest && state.index.backtest.var1;
+      // The volatility forecast is the part that works, so it leads.
+      html += `<div class="card"><h3><span>Expected move · ${esc(day)}</span><span>${n.source === "live" ? "live" : "backtest"}</span></h3>` +
+        `<div class="big"><span class="num">±${(100 * n.sigma).toFixed(2)}%</span><small>one standard deviation</small></div>` +
         `<div class="range-bar" aria-hidden="true"><span class="r2"></span><span class="r1"></span><span class="mid"></span></div>` +
         `<div class="range-labels num"><span>${fmt(n.base * Math.exp(-2 * n.sigma))}</span><span>${fmt(lo1)}</span><span>${fmt(n.base)}</span><span>${fmt(hi1)}</span><span>${fmt(n.base * Math.exp(2 * n.sigma))}</span></div>` +
         `<dl class="kv"><dt>1σ band, about 2 days in 3</dt><dd class="num">${fmt(lo1)} – ${fmt(hi1)}</dd>` +
-        `<dt>5-day range, ±1σ</dt><dd class="num">±${(100 * (n.cone ? n.cone.k[n.cone.k.length - 1] : n.sigma5 * Math.sqrt(5))).toFixed(1)}%</dd></dl></div>`;
+        `<dt>5-day range, ±1σ</dt><dd class="num">±${(100 * (n.cone ? n.cone.k[n.cone.k.length - 1] : n.sigma5 * Math.sqrt(5))).toFixed(1)}%</dd>` +
+        `<dt>Made after the close of</dt><dd class="num">${esc(n.as_of)}</dd></dl>` +
+        (bt ? `<p class="lead-note">In ${yearsOf(bt)} years of out-of-sample tests, this volatility forecast had ${Math.round(-100 * bt.vs_garch)}% less error than GARCH.</p>` : "") +
+        `</div>`;
+      html += `<div class="card"><h3><span>Direction</span><span>close to a coin flip</span></h3>` +
+        `<div class="big ${up ? "g-up" : "g-down"}">${up ? "▲" : "▼"} ${(100 * n.p).toFixed(1)}%<small>chance of closing higher</small></div>` +
+        `<div class="meter" aria-hidden="true"><i style="background:${up ? gu : gd};${up ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%`}"></i><b></b></div>` +
+        `<div class="meter-scale"><span>down</span><span>coin flip</span><span>up</span></div>` +
+        `<dl class="kv"><dt>Beats SPY</dt><dd class="num">${n.rel == null ? (state.symbol === "SPY" ? "it's the benchmark" : "–") : `${(100 * n.rel).toFixed(1)}%`}${r ? ` · #${r.rank} of ${r.of}` : ""}</dd></dl></div>`;
     } else {
       html += `<div class="card"><h3><span>Next session</span></h3><p>No forecast published yet.</p></div>`;
     }
@@ -383,7 +392,11 @@
       { k: "Direction calls right", v: pct(ix.hit_rate, 1, false), body: g(ix.hit_rate, 0.5, "Up or down, next session. The mark is a coin flip. Always guessing \"up\" scores about 53% over the long run.") },
       { k: "Rank skill (IC)", v: ic, body: `<div class="t" style="margin-top:12px">Average daily rank correlation between the leaderboard and what happened next. 0 means no skill. Stock-ranking signals that funds pay for are often around 0.02 to 0.05.</div>` },
     ];
-    $("stat-grid").innerHTML = cards.map((c) => `<div class="stat"><div class="k">${c.k.replace(/σ/g, '<span class="nt">σ</span>')}</div><div class="v num">${c.v}</div>${c.body}</div>`).join("");
+    const bt = ix.backtest;
+    const lead = bt && bt.var1 ? `<div class="stat lead"><div><div class="k">Next-day volatility vs GARCH</div><div class="v num">${pct(bt.var1.vs_garch, 0)}</div></div>` +
+      (bt.var5 ? `<div><div class="k">5-day volatility vs GARCH</div><div class="v num">${pct(bt.var5.vs_garch, 0)}</div></div>` : "<div></div>") +
+      `<div class="t">The strongest result. Error of the volatility forecast against GARCH(1,1), the industry standard, over ${yearsOf(bt.var1)} years of out-of-sample tests (${bt.var1.start.slice(0, 4)} to ${bt.var1.end.slice(0, 4)}, all 21 stocks). Lower is better. The live score starts once the first sessions close.</div></div>` : "";
+    $("stat-grid").innerHTML = lead + cards.map((c) => `<div class="stat"><div class="k">${c.k.replace(/σ/g, '<span class="nt">σ</span>')}</div><div class="v num">${c.v}</div>${c.body}</div>`).join("");
   }
 
   /* ---------------------------------------------------------------- views & wiring */
@@ -444,16 +457,24 @@
     catch (_) { $("status").textContent = "Data not available"; return; }
     try {
       const remote = await getJSON(`${REMOTE}index.json`, 4000);
-      if (remote && remote.last_session >= state.index.last_session) { state.index = remote; state.remoteOK = true; }
+      if (remote && remote.last_session >= state.index.last_session) {
+        // Fields added after the last daily run: keep the bundled ones until GitHub has them.
+        if (remote.backtest === undefined) remote.backtest = state.index.backtest;
+        state.index = remote; state.remoteOK = true;
+      }
     } catch (_) { /* repo still private, or offline: use the bundled data */ }
     if (!state.index.tickers.some((r) => r.ticker === state.symbol)) state.symbol = state.index.tickers[0].ticker;
     const ix = state.index;
+    // "Live since" only once the first live session has closed; before that it's "Live from".
+    const started = ix.live_scored_days != null ? ix.live_scored_days > 0 : !!ix.first_live && ix.first_live <= ix.last_session;
     if (ix.live_days > 0) {
-      $("live-pill").classList.add("live");
-      const since = ix.first_live ? new Date(`${ix.first_live}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
-      $("live-pill").querySelector("span").textContent = since ? `Live since ${since}` : "Live";
+      const pill = $("live-pill");
+      const day = ix.first_live ? new Date(`${ix.first_live}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+      pill.classList.toggle("live", started);
+      pill.querySelector("span").textContent = day ? `Live ${started ? "since" : "from"} ${day}` : "Live";
+      pill.title = started ? "Forecasts published before each session since this date" : "The first live forecast is published and waiting for that session to close";
     }
-    $("status").textContent = `Data to ${ix.last_session}${ix.first_live ? ` · live since ${ix.first_live}` : ""}`;
+    $("status").textContent = `Data to ${ix.last_session}${ix.first_live ? ` · live ${started ? "since" : "from"} ${ix.first_live}` : ""}`;
     renderWatchlist();
     renderStats();
     wire();

@@ -83,6 +83,13 @@ button:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); ou
 .site-foot a { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-weight: 500; }
 .site-foot a:hover { text-decoration: none; background: var(--hover); }
 .site-foot a[aria-current="page"] { color: var(--muted); }
+a.tb.icon, a.tb.how { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.tb.how { margin-right: 10px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+.stat.lead { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 1.4fr; gap: 6px 28px; align-items: end; }
+.stat.lead .v { color: var(--up); }
+.stat.lead .t { align-self: center; }
+.card .lead-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; }
 .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
 .pill.live i { background: var(--up); box-shadow: 0 0 0 0 rgba(22,180,124,.6); animation: pulse 2s infinite; }
@@ -211,6 +218,10 @@ button:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); ou
   .legend .vd { display: none; }
   .explain .two { grid-template-columns: 1fr; gap: 0; }
   .pill { display: none; }
+  /* The topbar scrolls sideways on phones; the page links sit in the footer instead. */
+  .site, a.tb.gh, a.tb.how { display: none; }
+  .stat.lead { grid-template-columns: 1fr 1fr; }
+  .stat.lead .t { grid-column: 1 / -1; }
 }
 @media (max-width: 520px) {
   .cards { grid-template-columns: 1fr; }

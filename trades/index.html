@@ -36,6 +36,7 @@
       <span class="spacer"></span>
       <nav class="site" aria-label="kiameidanchi.com"><a class="tb" href="/">Home</a><a class="tb" href="/work/">Code</a><a class="tb" href="/trades/" aria-current="page">Trades</a></nav>
       <span class="pill" id="live-pill" title="Status of the live record"><i></i><span>Backtest</span></span>
+      <a class="tb icon gh" href="https://github.com/kiameidanchi/alpha-ledger" aria-label="Source code on GitHub" title="Source code on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
       <button type="button" class="tb icon" id="theme-btn" aria-label="Switch between light and dark theme" title="Theme">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>
       </button>
@@ -74,6 +75,7 @@
         <button type="button" class="tb" data-range="ALL">All</button>
       </div>
       <span class="spacer"></span>
+      <a class="tb how" href="#h-stats">How it works</a>
       <span class="status" id="status">Loading</span>
     </footer>
   </div>
@@ -83,7 +85,7 @@
   <section class="stats" aria-labelledby="h-stats">
     <div class="wrap">
       <h2 id="h-stats">How good are the forecasts?</h2>
-      <p class="sub">Scored on the last 252 trading days for all 21 stocks, against what actually happened. Nothing here is fitted to look good: it's the same walk-forward record the models are judged by.</p>
+      <p class="sub">The volatility result comes from the full walk-forward backtest. The four cards under it are scored on the last 252 trading days for all 21 stocks, against what actually happened. Nothing here is fitted to look good: it's the same record the models are judged by.</p>
       <div class="stat-grid" id="stat-grid"></div>
     </div>
   </section>
@@ -98,13 +100,13 @@
       </div>
       <div>
         <h2>Why it's built like this</h2>
-        <p>These are the live outputs of <b>alpha-ledger</b>, an open research project that tests whether machine learning can predict stocks. Models are trained only on the past, judged against simple baselines, and published before each session. Past forecasts can't be edited.</p>
+        <p>These are the live outputs of <b><a href="https://github.com/kiameidanchi/alpha-ledger">alpha-ledger</a></b>, an open research project that tests whether machine learning can predict stocks. Models are trained only on the past, judged against simple baselines, and published before each session. Past forecasts can't be edited.</p>
         <p>The honest result so far: next-day <em>direction</em> is close to a coin flip, which is what efficient markets predict. The <em>size</em> of the move is genuinely forecastable. The volatility models beat GARCH, the industry standard, by about a quarter.</p>
         <p class="byline">Built by <a href="/work/">Kia Meidanchi</a>.</p>
       </div>
     </div>
     <div class="wrap">
-      <nav class="site-foot" aria-label="kiameidanchi.com pages"><a href="/">Home</a><a href="/work/">Code</a><a href="/trades/" aria-current="page">Trades</a></nav>
+      <nav class="site-foot" aria-label="kiameidanchi.com pages"><a href="/">Home</a><a href="/work/">Code</a><a href="/trades/" aria-current="page">Trades</a><a href="https://github.com/kiameidanchi/alpha-ledger">Source on GitHub</a></nav>
       <p class="fine">Research only. Not financial advice, and not an offer to buy or sell anything. Prices are daily and split-adjusted, delayed by one session. Charts by <a href="https://www.tradingview.com/">TradingView</a> Lightweight Charts™, Copyright © 2025 TradingView, Inc.</p>
     </div>
   </section>

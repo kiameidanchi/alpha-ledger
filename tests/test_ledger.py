@@ -178,3 +178,45 @@ def test_daily_cycle_end_to_end(tmp_path, monkeypatch, synth_prices, synth_macro
     assert (got.sort_index() == truth.sort_index().reindex(got.sort_index().index)).all()
     assert store.verify(root / "ledger/scores.csv")[0]
     assert Path(root / "ledger/predictions.csv").exists()
+
+
+def test_trades_live_status_waits_for_the_first_close():
+    from alpha_ledger.report.trades_site import live_status
+
+    preds = pd.DataFrame(
+        {
+            "as_of": pd.to_datetime(["2026-12-17", "2026-12-18", "2026-12-18"]),
+            "source": ["backtest", "live", "live"],
+        }
+    )
+    # Friday's live forecast is for Monday 21 Dec, which hasn't closed yet.
+    before = live_status(preds, pd.Timestamp("2026-12-18"))
+    assert before == {"live_days": 1, "live_scored_days": 0, "first_live": "2026-12-21"}
+    # Once Monday's close is in the data, that forecast counts as scored.
+    after = live_status(preds, pd.Timestamp("2026-12-21"))
+    assert after["live_scored_days"] == 1
+    assert after["first_live"] == "2026-12-21"
+    none = live_status(preds[preds["source"] == "backtest"], pd.Timestamp("2026-12-21"))
+    assert none == {"live_days": 0, "live_scored_days": 0, "first_live": None}
+
+
+def test_trades_backtest_headline_reads_the_garch_comparison(tmp_path):
+    import json
+
+    from alpha_ledger.report.trades_site import backtest_headline
+
+    assert backtest_headline(tmp_path / "missing.json") is None
+    row = {
+        "model": "ensemble",
+        "reference": "garch11",
+        "qlike_ratio": 0.7632,
+        "dm_stat": -9.37,
+        "start": "2013-04-08T00:00:00.000",
+        "end": "2026-12-17T00:00:00.000",
+    }
+    p = tmp_path / "summary.json"
+    p.write_text(json.dumps({"tasks": {"var1": [{"model": "garch11"}, row]}}))
+    out = backtest_headline(p)
+    assert out == {
+        "var1": {"vs_garch": -0.2368, "dm_t": -9.37, "start": "2013-04-08", "end": "2026-12-17"}
+    }
