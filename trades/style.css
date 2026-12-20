@@ -76,6 +76,13 @@ button:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); ou
 .seg button[aria-pressed="true"] { background: var(--raise); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.25), 0 0 0 1px var(--line); }
 
 .spacer { flex: 1; }
+.site { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; padding-right: 8px; border-right: 1px solid var(--line); }
+.site a.tb { display: inline-flex; align-items: center; text-decoration: none; }
+.site a.tb[aria-current="page"] { color: var(--text); }
+.site-foot { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 4px; }
+.site-foot a { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-weight: 500; }
+.site-foot a:hover { text-decoration: none; background: var(--hover); }
+.site-foot a[aria-current="page"] { color: var(--muted); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; }
 .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
 .pill.live i { background: var(--up); box-shadow: 0 0 0 0 rgba(22,180,124,.6); animation: pulse 2s infinite; }
