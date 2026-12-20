@@ -220,6 +220,8 @@ a.tb.how { margin-right: 10px; }
   .pill { display: none; }
   /* The topbar scrolls sideways on phones; the page links sit in the footer instead. */
   .site, a.tb.gh, a.tb.how { display: none; }
+  /* Keep the theme switch on screen while the rest of the bar scrolls under it. */
+  #theme-btn { position: sticky; right: -10px; z-index: 2; flex-shrink: 0; min-width: 44px; border-radius: 0; background: var(--panel); box-shadow: -14px 0 12px -2px var(--panel); }
   .stat.lead { grid-template-columns: 1fr 1fr; }
   .stat.lead .t { grid-column: 1 / -1; }
 }
