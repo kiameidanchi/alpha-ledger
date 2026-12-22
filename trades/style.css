@@ -1,3 +1,9 @@
+@font-face { font-family: "Inter"; src: url(vendor/inter-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Inter"; src: url(vendor/inter-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Inter"; src: url(vendor/inter-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Inter"; src: url(vendor/inter-greek-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0370-03FF; }
+@font-face { font-family: "Inter"; src: url(vendor/inter-greek-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+0370-03FF; }
+@font-face { font-family: "JetBrains Mono"; src: url(vendor/jetbrains-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 [hidden] { display: none !important; }
 .nt { text-transform: none; }
 :root {
@@ -60,7 +66,7 @@ button:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); ou
 .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; padding-right: 6px; }
 .brand:hover { text-decoration: none; }
 .brand .slash { color: var(--muted); font-weight: 500; margin-left: -6px; }
-.mark { width: 18px; height: 18px; border-radius: 5px; background: conic-gradient(from 200deg, var(--g-up), var(--cone), var(--g-down), var(--g-up)); box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset; }
+.mark { width: 22px; height: 22px; flex: none; background: url(mark.svg) center / cover; }
 
 .symbol-btn { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 0; border-radius: 6px; padding: 6px 10px; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
 .symbol-btn:hover { background: var(--hover); }
