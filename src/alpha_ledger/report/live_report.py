@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from alpha_ledger.calendar import sessions
 from alpha_ledger.config import Config, load_config
 from alpha_ledger.ledger import store
 from alpha_ledger.models.base import PROB_TASKS
@@ -82,6 +83,15 @@ def live_scoreboard(scores: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def missed_sessions(preds: pd.DataFrame) -> list[str]:
+    """Sessions since launch that never got a forecast. They can't be filled in later."""
+    if preds.empty:
+        return []
+    done = set(preds["target_date"])
+    days = [d.strftime("%Y-%m-%d") for d in sessions(min(done), max(done))]
+    return [d for d in days if d not in done]
+
+
 def live_portfolio(preds: pd.DataFrame, prices: pd.DataFrame, cfg: Config) -> dict | None:
     ens = preds[preds["model"] == "ensemble"]
     if ens.empty:
@@ -117,7 +127,13 @@ def _score_cells(task: str, r, b: dict) -> tuple[str, str, str]:
 
 
 def scoreboard_markdown(
-    cfg: Config, board: pd.DataFrame, bt: dict, pf_live: dict | None, as_of: str, versions: dict
+    cfg: Config,
+    board: pd.DataFrame,
+    bt: dict,
+    pf_live: dict | None,
+    as_of: str,
+    versions: dict,
+    missed: list[str] | None = None,
 ) -> str:
     """A three-row headline table (the ensemble on each target against its
     reference), then every live model in a collapsible table."""
@@ -125,12 +141,17 @@ def scoreboard_markdown(
     since = min((m["since"] for m in versions.get("models", [])), default="")
     lines = []
     if days:
-        lines.append(f"*Live record: {days} trading days, scored after the close of {as_of}.*")
+        lines.append(
+            f"*Live record: {days} trading day{'s' if days > 1 else ''} scored. "
+            f"Newest forecast: made after the close of {as_of}.*"
+        )
     else:
         lines.append(
             f"*The live record starts with the session of {since}. Until then, "
             "the right-hand column is the backtest.*"
         )
+    if missed:
+        lines += ["", f"*No forecast was published before the open on: {', '.join(missed)}.*"]
     lines += [
         "",
         "| Target | Model | Live days | Live | Reference, same days | Backtest |",
@@ -330,7 +351,10 @@ def publish(cfg: Config | None = None, prices: pd.DataFrame | None = None) -> No
     text = readme.read_text(encoding="utf-8")
     if START in text:
         text = replace_between(
-            text, START, END, scoreboard_markdown(cfg, board, bt, pf_live, as_of, versions)
+            text,
+            START,
+            END,
+            scoreboard_markdown(cfg, board, bt, pf_live, as_of, versions, missed_sessions(preds)),
         )
     if BADGE_START in text:
         label = as_of.replace("-", "--")

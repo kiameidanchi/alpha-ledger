@@ -109,11 +109,16 @@ def _cmd_promote(args: argparse.Namespace) -> None:
 
 
 def _cmd_daily(args: argparse.Namespace) -> None:
-    from alpha_ledger.ledger.daily import run_daily
+    from alpha_ledger.ledger.daily import MissingDataError, run_daily
 
-    print(
-        run_daily(source=args.data, skip_news=args.skip_news, publish_outputs=not args.no_publish)
-    )
+    try:
+        out = run_daily(
+            source=args.data, skip_news=args.skip_news, publish_outputs=not args.no_publish
+        )
+    except MissingDataError as e:
+        print(e)
+        raise SystemExit(75) from None  # "temporary failure": the workflow tries again later
+    print(out)
 
 
 def _cmd_news(args: argparse.Namespace) -> None:
@@ -148,15 +153,15 @@ def _cmd_verify(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
-def _cmd_is_session(args: argparse.Namespace) -> None:
-    import pandas as pd
+def _cmd_forecast_due(args: argparse.Namespace) -> None:
+    from datetime import UTC, datetime
 
-    from alpha_ledger.calendar import is_session
+    from alpha_ledger.config import load_config
+    from alpha_ledger.ledger.daily import forecast_due
 
-    today = pd.Timestamp.now(tz="America/New_York").normalize().tz_localize(None)
-    ok = is_session(today)
-    print(f"{today.date()} is {'a' if ok else 'not a'} NYSE session")
-    if not ok:
+    due = forecast_due(load_config(), datetime.now(UTC))
+    print("the next session still needs a forecast" if due else "nothing to do")
+    if not due:
         raise SystemExit(1)
 
 
@@ -254,8 +259,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data", default="cache", help="'cache', 'download', 'auto' or a snapshot")
     p.set_defaults(func=_cmd_trades_build)
 
-    p = sub.add_parser("is-session", help="exit 0 if today is an NYSE trading day")
-    p.set_defaults(func=_cmd_is_session)
+    p = sub.add_parser("forecast-due", help="exit 0 if the next session still has no forecast")
+    p.set_defaults(func=_cmd_forecast_due)
 
     p = sub.add_parser("verify-ledger", help="check every ledger file's hash chain")
     p.set_defaults(func=_cmd_verify)

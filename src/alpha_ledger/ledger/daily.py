@@ -6,10 +6,13 @@ Run after the US close. Steps, in order:
    15-minute buffer for the closing auction to settle).
 2. Download fresh data and rebuild features.
 3. Score every past prediction whose target period has now finished, and
-   append the scores to ledger/scores.csv.
+   append the scores to ledger/scores.csv. A score is permanent, so it needs
+   the official daily price of every session it covers; until then the
+   prediction stays pending.
 4. If ``as_of`` has no predictions yet, predict the next session with every
    live model and append to ledger/predictions.csv. The workflow commits the
-   file straight away, before the next open.
+   file straight away, before the next open. If a session is missing from the
+   recent history nothing is predicted: ``MissingDataError`` asks for a later retry.
 5. Rebuild the dashboard JSON, the README scoreboard and the charts.
 """
 
@@ -24,7 +27,9 @@ import numpy as np
 import pandas as pd
 
 from alpha_ledger import calendar as cal
+from alpha_ledger.calendar import latest_closed_session
 from alpha_ledger.config import Config, load_config
+from alpha_ledger.data.prices import REBUILT, missing_sessions
 from alpha_ledger.ledger import store
 from alpha_ledger.validation import metrics as M
 
@@ -58,20 +63,38 @@ SCORE_COLS = [
 from alpha_ledger.models.base import HORIZON, PROB_TASKS, TARGET  # noqa: E402
 
 
-def latest_closed_session(now_utc: datetime, buffer_min: int = 15) -> pd.Timestamp:
-    now = pd.Timestamp(now_utc)
-    now = now.tz_localize("UTC") if now.tzinfo is None else now.tz_convert("UTC")
-    day = now.tz_convert("America/New_York").normalize().tz_localize(None)
-    if cal.is_session(day) and now >= cal.session_close_utc(day) + pd.Timedelta(minutes=buffer_min):
-        return day
-    return cal.previous_session(day)
+class MissingDataError(RuntimeError):
+    """The recent price history has a hole. Nothing is wrong with the code: try again later."""
 
 
 def nth_session_after(day: pd.Timestamp, n: int) -> pd.Timestamp:
-    d = pd.Timestamp(day)
-    for _ in range(n):
-        d = cal.next_session(d)
-    return d
+    return cal.session_path(pd.Timestamp(day), n)[-1]
+
+
+def forecast_due(cfg: Config, now: datetime) -> bool:
+    """True while the next session has no forecast in the ledger and hasn't opened."""
+    as_of = latest_closed_session(now)
+    if pd.Timestamp(now) >= cal.session_open_utc(cal.next_session(as_of)):
+        return False
+    day = as_of.strftime("%Y-%m-%d")
+    return all(r["as_of"] != day for r in store.read(cfg.path(cfg["ledger"]["predictions_file"])))
+
+
+def official_days(prices: pd.DataFrame) -> dict[str, set[pd.Timestamp]]:
+    """Per ticker, the days with the vendor's own daily price."""
+    ok = prices[prices["source"] != REBUILT]
+    return ok.groupby("ticker")["date"].agg(set).to_dict()
+
+
+def settled(preds: pd.DataFrame, official: dict[str, set], bench: str) -> np.ndarray:
+    """Which predictions can be scored: every session from ``as_of`` to the end of
+    the target has an official price, for the stock and, where it matters, for SPY."""
+    out = []
+    for r in preds.itertuples():
+        path = cal.session_path(pd.Timestamp(r.as_of), HORIZON[r.task])
+        names = {r.ticker, bench} if r.task == "relative" else {r.ticker}
+        out.append(all(d in official.get(t, ()) for t in names for d in path))
+    return np.array(out, dtype=bool)
 
 
 def live_models(versions_path: Path) -> set[tuple[str, str, str]]:
@@ -81,7 +104,13 @@ def live_models(versions_path: Path) -> set[tuple[str, str, str]]:
     return {(m["task"], m["model"], m["version"]) for m in data["models"] if m["status"] == "live"}
 
 
-def score_pending(panel: pd.DataFrame, cfg: Config, now: datetime, shadow: bool = False) -> int:
+def score_pending(
+    panel: pd.DataFrame,
+    cfg: Config,
+    now: datetime,
+    shadow: bool = False,
+    official: dict[str, set] | None = None,
+) -> int:
     pre = "shadow_" if shadow else ""
     pred_path = cfg.path(cfg["ledger"][f"{pre}predictions_file"])
     score_path = cfg.path(cfg["ledger"][f"{pre}scores_file"])
@@ -93,8 +122,16 @@ def score_pending(panel: pd.DataFrame, cfg: Config, now: datetime, shadow: bool 
     if not scores.empty:
         done = scores[key].apply(tuple, axis=1)
         preds = preds[~preds[key].apply(tuple, axis=1).isin(set(done))]
-    last_data = panel["date"].max()
-    preds = preds[pd.to_datetime(preds["target_end"]) <= last_data]
+    preds = preds[pd.to_datetime(preds["target_end"]) <= panel["date"].max()]
+    if preds.empty:
+        return 0
+    if official is None:
+        official = panel.groupby("ticker")["date"].agg(set).to_dict()
+    ok = settled(preds, official, cfg["universe"]["benchmark"])
+    if not ok.all():
+        days = sorted(preds.loc[~ok, "target_end"].unique())
+        log.warning("%d predictions wait for official prices (targets %s)", (~ok).sum(), days)
+    preds = preds[ok]
     if preds.empty:
         return 0
     lab = panel[["date", "ticker", *TARGET.values()]].copy()
@@ -150,8 +187,10 @@ def predict_and_append(panel: pd.DataFrame, cfg: Config, as_of: pd.Timestamp, no
     if pd.Timestamp(now) >= target_open:
         log.info("the session after %s has opened; no new predictions for it", day)
         return 0
-    if panel["date"].max() < as_of:
-        raise RuntimeError(f"data ends {panel['date'].max().date()}, expected {day}")
+    holes = missing_sessions(panel, cfg.tickers, as_of)
+    if holes:
+        days = sorted({str(d.date()) for d, _ in holes})
+        raise MissingDataError(f"no forecast yet: prices missing for {len(holes)} rows on {days}")
     bundle = load_latest_bundle(cfg.path("models/live"))
     preds = predict_day(bundle, panel, as_of)
     if done:
@@ -222,9 +261,11 @@ def run_daily(
         prices, macro, _ = load_dataset(source, cfg)
     from alpha_ledger.validation.backtest import prepare_panel
 
+    prices = prices[prices["date"] <= as_of]  # never a session that is still trading
     panel = prepare_panel(prices, macro, cfg)
-    n_scored = score_pending(panel, cfg, now)
-    score_pending(panel, cfg, now, shadow=True)
+    official = official_days(prices)
+    n_scored = score_pending(panel, cfg, now, official=official)
+    score_pending(panel, cfg, now, shadow=True, official=official)
     n_pred = predict_and_append(panel, cfg, as_of, now)
     n_news = 0
     if not skip_news:
