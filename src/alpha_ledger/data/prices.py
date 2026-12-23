@@ -7,6 +7,12 @@ The canonical price table is long format with one row per (date, ticker):
 ``open/high/low/close/volume`` are raw (as traded). ``adj_close`` is adjusted for
 splits and dividends and is what returns are computed from. Adjusted OHLC is
 derived by scaling raw OHLC by ``adj_close / close``.
+
+Yahoo sometimes leaves a whole day blank (it did for every symbol on 2026-12-22).
+Everything downstream works row by row, so a missing day would silently turn a
+two-day move into a one-day one. ``fill_missing`` rebuilds such a day from hourly
+prices and marks the rows ``REBUILT``: they may feed a forecast, but a forecast is
+only ever scored against official daily prices.
 """
 
 from __future__ import annotations
@@ -17,11 +23,14 @@ import logging
 import numpy as np
 import pandas as pd
 
+from alpha_ledger.calendar import previous_session, session_close_utc, session_open_utc, sessions
 from alpha_ledger.data.http import get_text
 
 log = logging.getLogger(__name__)
 
 PRICE_COLUMNS = ["date", "ticker", "open", "high", "low", "close", "adj_close", "volume", "source"]
+REBUILT = "yfinance_hourly"
+HISTORY = 253  # sessions the longest feature window looks back over
 
 
 def _stooq_symbol(ticker: str) -> str:
@@ -139,3 +148,103 @@ def adjusted_ohlc(df: pd.DataFrame) -> pd.DataFrame:
     for c in ["open", "high", "low"]:
         out[f"adj_{c}"] = out[c] * factor
     return out
+
+
+def missing_sessions(
+    df: pd.DataFrame, tickers: list[str], last: pd.Timestamp, lookback: int = HISTORY
+) -> list[tuple[pd.Timestamp, str]]:
+    """(day, ticker) pairs with no price in the ``lookback`` sessions up to ``last``."""
+    days = sessions(last - pd.Timedelta(days=2 * lookback), last)[-lookback:]
+    recent = df[df["date"] >= days[0]]
+    have = set(zip(recent["date"], recent["ticker"], strict=True))
+    return [(d, t) for d in days for t in tickers if (d, t) not in have]
+
+
+def _whole_session(h: pd.DataFrame, day: pd.Timestamp) -> dict | None:
+    """One daily bar from hourly ones, or None if they don't span the session."""
+    start, end = session_open_utc(day), session_close_utc(day)
+    h = h[(h.index >= start) & (h.index < end)]
+    if h.empty or h.index[0] > start or h.index[-1] < end - pd.Timedelta(hours=1):
+        return None
+    return {
+        "open": h["Open"].iloc[0],
+        "high": h["High"].max(),
+        "low": h["Low"].min(),
+        "close": h["Close"].iloc[-1],
+        "volume": h["Volume"].sum(),
+    }
+
+
+def fetch_hourly(tickers: list[str], start: pd.Timestamp, end: pd.Timestamp) -> dict:
+    """Hourly prices per ticker (UTC index), regular hours only, ``end`` exclusive."""
+    import yfinance as yf
+
+    raw = yf.download(
+        tickers,
+        start=start,
+        end=end,
+        interval="1h",
+        auto_adjust=False,
+        prepost=False,
+        progress=False,
+        group_by="ticker",
+        threads=True,
+    )
+    if raw.empty:
+        return {}
+    raw.index = pd.DatetimeIndex(raw.index)
+    raw.index = (
+        raw.index.tz_localize("UTC") if raw.index.tz is None else raw.index.tz_convert("UTC")
+    )
+    have = set(raw.columns.get_level_values(0))
+    return {t: raw[t].dropna(subset=["Close"]) for t in tickers if t in have}
+
+
+def fill_missing(
+    df: pd.DataFrame, tickers: list[str], last: pd.Timestamp, hourly=fetch_hourly
+) -> pd.DataFrame:
+    """Rebuild blank sessions from hourly prices.
+
+    On ordinary days the rebuilt highs and lows equal the official ones and the
+    close is within a few basis points (it misses the closing auction). As a
+    check, the session before the gap is rebuilt the same way, and a ticker is
+    left out unless that close is within 1% of the official one. The same day
+    gives the factor that scales hourly volume, which also misses the auctions.
+    """
+    holes = missing_sessions(df, tickers, last)
+    for day in sorted({d for d, _ in holes}):
+        names = [t for d, t in holes if d == day]
+        log.warning("No daily price on %s for %d symbols", day.date(), len(names))
+        before = previous_session(day)
+        try:
+            bars = hourly(names, before, day + pd.Timedelta(days=1))
+        except Exception as e:  # yfinance raises many error types
+            log.warning("Hourly prices failed: %s", e)
+            continue
+        rows = []
+        for t in names:
+            g = df[df["ticker"] == t]
+            ref = g[g["date"] == before]
+            if t not in bars or ref.empty:
+                continue
+            bar, check = _whole_session(bars[t], day), _whole_session(bars[t], before)
+            ref = ref.iloc[0]
+            if bar is None or check is None or abs(check["close"] / ref["close"] - 1) > 0.01:
+                continue
+            # The dividend factor of the next day, unless a dividend or split falls
+            # between the two neighbours: then the right factor can't be known yet.
+            after = g[g["date"] > day].sort_values("date").head(1)
+            factor = 1.0
+            if len(after):
+                factor = float((after["adj_close"] / after["close"]).iloc[0])
+                if abs(ref["adj_close"] / ref["close"] / factor - 1) > 1e-5:
+                    log.warning("%s has a dividend or split next to %s; left out", t, day.date())
+                    continue
+            if check["volume"] > 0 and ref["volume"] > 0:
+                bar["volume"] *= ref["volume"] / check["volume"]
+            adj = bar["close"] * factor
+            rows.append({"date": day, "ticker": t, **bar, "adj_close": adj, "source": REBUILT})
+        if rows:
+            log.warning("Rebuilt %d of %d from hourly prices", len(rows), len(names))
+            df = pd.concat([df, pd.DataFrame(rows)[PRICE_COLUMNS]], ignore_index=True)
+    return df.sort_values(["ticker", "date"]).reset_index(drop=True)

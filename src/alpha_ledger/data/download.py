@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from alpha_ledger.calendar import latest_closed_session
 from alpha_ledger.config import Config, load_config
 from alpha_ledger.data import macro, prices, store, treasury
 
@@ -23,6 +24,13 @@ def download_all(
     cfg = cfg or load_config()
     start = cfg["data"]["start"]
     px = prices.fetch_prices(all_price_symbols(cfg), start, end)
+    if end is None:
+        # A session that is still trading isn't data yet, and a blank day is rebuilt.
+        # The dollar index keeps its own calendar and is lagged a day, so it is left as is.
+        last = latest_closed_session()
+        dollar = cfg["data"]["market_series"].get("DXY")
+        px = px[px["date"] <= last]
+        px = prices.fill_missing(px, [s for s in all_price_symbols(cfg) if s != dollar], last)
     missing = set(all_price_symbols(cfg)) - set(px["ticker"].unique())
     if missing:
         raise RuntimeError(f"No price data for: {sorted(missing)}")
