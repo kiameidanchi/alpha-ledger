@@ -29,7 +29,7 @@ rankings under the true, unobservable variance (Patton, 2011).
 
 * **Prices:** Yahoo Finance via `yfinance` (raw OHLCV plus adjusted close),
   with Stooq as a fallback. Bad rows (non-positive prices, high below low) are
-  dropped, never patched.
+  dropped, never patched. A blank day is a special case, below.
 * **Market series:** VIX, the US dollar index, and three bond ETFs (HYG, LQD,
   IEF) used as a credit-risk gauge.
 * **Rates:** 10-year, 2-year and 3-month Treasury constant-maturity yields
@@ -55,6 +55,22 @@ Each input is used only from the moment it was public:
 
 Only series that are market observations, and so are never revised, are used.
 Revised macro series (GDP, payrolls) would need a vintage database.
+
+### Missing days
+
+Yahoo sometimes leaves a whole session blank, as it did for every symbol on 22
+December 2026. Features and labels work row by row, so an unnoticed gap would
+turn a two-day move into a one-day one. Three rules deal with it:
+
+* The missing session is rebuilt from the vendor's hourly prices and marked as
+  rebuilt. Checked for six symbols on 20 ordinary sessions, the rebuilt highs
+  and lows typically equal the official ones, and the close is typically within
+  10 basis points (it misses the closing auction).
+* A rebuilt day may feed a forecast, but never a score. A prediction stays
+  pending until every session it covers has an official daily price.
+* If a session can't be rebuilt, no forecast is made. The job tries again
+  through the night until the next open. A session that still ends up without a
+  forecast is listed in the README, because it can't be filled in later.
 
 ### News sentiment is live-only
 

@@ -5,10 +5,14 @@ name: Daily ledger
 # the proof that each prediction was made before the outcome was known.
 # Predictions are committed first; news, charts and the /trades data follow,
 # so nothing slow can ever delay the proof.
+#
+# GitHub starts scheduled jobs late, sometimes by hours, and the price vendor
+# sometimes publishes late too. So the job tries through the night until the
+# next open and does nothing once the forecast is in the ledger.
 on:
   schedule:
-    - cron: "35 21 * * 1-5"   # 16:35 New York in winter, 17:35 in summer
-    - cron: "35 23 * * 1-5"   # backup run; does nothing if the first one worked
+    - cron: "35 21,23 * * 1-5"      # 16:35 and 18:35 New York in winter, an hour later in summer
+    - cron: "35 2,5,8,11 * * 2-6"   # the last one is before the open all year
   workflow_dispatch:
     inputs:
       skip_news:
@@ -40,26 +44,31 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --frozen --extra dev --python 3.11
-      - name: Trading day?
-        id: session
-        # Scheduled runs skip weekends and holidays. A manual run always goes
-        # ahead: the job is idempotent and predicts for the next session.
+      - name: Forecast due?
+        id: due
+        # True while the next session has no forecast and hasn't opened. A manual
+        # run always goes ahead: the job never writes the same row twice.
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || uv run alpha-ledger is-session; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || uv run alpha-ledger forecast-due; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Fetch the live model bundle
-        if: steps.session.outputs.run == 'true'
+        if: steps.due.outputs.run == 'true'
         run: |
           DIR=$(ls -d models/live/*/ | sort | tail -1)
           TAG=$(uv run python -c "import json;print(json.load(open('${DIR}manifest.json'))['release_tag'])")
           gh release download "$TAG" -p bundle.joblib -D "$DIR" --clobber
       - name: Score and predict
-        if: steps.session.outputs.run == 'true'
+        id: session
+        if: steps.due.outputs.run == 'true'
         timeout-minutes: 10
-        run: uv run alpha-ledger daily --skip-news --no-publish
+        # Exit code 75 means the vendor's prices have a hole: nothing is written
+        # and the run fails, so GitHub sends an email. The next run tries again.
+        run: |
+          uv run alpha-ledger daily --skip-news --no-publish
+          echo "run=true" >> "$GITHUB_OUTPUT"
       - name: Check the ledger is intact and append-only
         if: steps.session.outputs.run == 'true'
         run: |
