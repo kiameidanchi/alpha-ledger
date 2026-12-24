@@ -116,6 +116,8 @@ a.tb.how { margin-right: 10px; }
 .legend .sym { font-size: 16px; font-weight: 600; margin-right: 8px; letter-spacing: -0.01em; }
 .legend .k { color: var(--muted); margin: 0 3px 0 9px; }
 .legend .row2 { font-size: 12px; color: var(--muted); }
+.legend .pair { white-space: nowrap; }
+.legend .pair .k { margin-left: 5px; }
 .up { color: var(--up); } .down { color: var(--down); }
 .g-up { color: var(--g-up); } .g-down { color: var(--g-down); }
 
@@ -228,6 +230,9 @@ a.tb.how { margin-right: 10px; }
   .layers .chip { flex: 0 0 auto; }
   .legend { top: 50px; left: 8px; font-size: 12px; line-height: 1.55; max-width: calc(100% - 84px); padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 80%, transparent); text-shadow: none; }
   .legend .vd { display: none; }
+  .legend .sym { margin-right: 4px; }
+  .legend .k { margin: 0 2px 0 6px; }
+  .legend .pair .k { margin-left: 1px; }
   .explain .two { grid-template-columns: 1fr; gap: 0; }
   .pill { display: none; }
   /* Two rows on phones: the stock and timeframe, then the three views. The page links sit in the footer. */

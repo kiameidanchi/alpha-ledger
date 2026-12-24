@@ -288,7 +288,7 @@
     let html = "";
     if (bar) {
       html += `<div><span class="sym">${esc(state.symbol)}</span><span class="k">${{ D: "1D", W: "1W", M: "1M" }[state.tf]}</span>` +
-        ["O", "H", "L", "C"].map((k, i) => `<span class="k">${k}</span><span class="${cls} num">${fmt([bar.open, bar.high, bar.low, bar.close][i])}</span>`).join("") +
+        ["O", "H", "L", "C"].map((k, i) => ` <span class="pair"><span class="k">${k}</span><span class="${cls} num">${fmt([bar.open, bar.high, bar.low, bar.close][i])}</span></span>`).join("") +
         ` <span class="${cls} num">${pct(chg, 2)}</span></div>`;
     }
     const g = state.ghostMap && state.ghostMap.get(t);
