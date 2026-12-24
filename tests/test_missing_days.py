@@ -7,6 +7,7 @@ written the wrong scores into the append-only ledger.
 
 from __future__ import annotations
 
+import sys
 from datetime import UTC, datetime
 
 import numpy as np
@@ -204,3 +205,72 @@ def test_missed_sessions_are_listed():
     preds = pd.DataFrame({"target_date": ["2026-12-21", "2026-12-22", "2026-12-24"]})
     assert missed_sessions(preds) == ["2026-12-23"]
     assert missed_sessions(preds.iloc[:2]) == []
+
+
+class FakeYahoo:
+    """Stands in for yfinance: ``lost`` tickers come back blank ``times`` times."""
+
+    def __init__(self, prices, lost, times):
+        self.prices, self.lost, self.times, self.calls = prices, lost, times, []
+
+    def download(self, tickers, threads, **kw):
+        self.calls.append((list(tickers), threads))
+        frames = {}
+        for t in tickers:
+            g = self.prices[self.prices["ticker"] == t].set_index("date")
+            g = g[["open", "high", "low", "close", "adj_close", "volume"]]
+            g.columns = ["Open", "High", "Low", "Close", "Adj Close", "Volume"]
+            blank = t in self.lost and len(self.calls) <= self.times
+            frames[t] = g * np.nan if blank else g
+        return pd.concat(frames, axis=1)
+
+
+@pytest.fixture
+def yahoo(monkeypatch, synth_prices):
+    def make(lost=(), times=0):
+        fake = FakeYahoo(synth_prices, lost, times)
+        monkeypatch.setitem(sys.modules, "yfinance", fake)
+        monkeypatch.setattr(P.time, "sleep", lambda s: None)
+        return fake
+
+    return make
+
+
+def test_ticker_lost_by_a_thread_is_asked_for_again(yahoo, synth_prices):
+    fake = yahoo(lost={"AMZN"}, times=1)
+    out = P.fetch_yfinance(["SPY", "AMZN", "AAPL"], "2000-01-01")
+    assert fake.calls == [(["SPY", "AMZN", "AAPL"], True), (["AMZN"], False)]
+    for t in ("SPY", "AMZN", "AAPL"):
+        want = synth_prices[synth_prices["ticker"] == t]
+        got = out[out["ticker"] == t]
+        assert len(got) == len(want)
+        np.testing.assert_allclose(got["adj_close"], want["adj_close"])
+
+
+def test_no_second_request_when_nothing_is_missing(yahoo):
+    fake = yahoo()
+    P.fetch_yfinance(["SPY", "AMZN"], "2000-01-01")
+    assert fake.calls == [(["SPY", "AMZN"], True)]
+
+
+def test_gives_up_on_a_ticker_after_three_requests(yahoo):
+    fake = yahoo(lost={"AMZN"}, times=99)
+    out = P.fetch_yfinance(["SPY", "AMZN"], "2000-01-01")
+    assert len(fake.calls) == 3
+    assert set(out["ticker"]) == {"SPY"}
+
+
+@pytest.mark.parametrize(("blank", "rebuilt"), [(P.MAX_GAP, True), (P.MAX_GAP + 1, False)])
+def test_only_short_gaps_are_rebuilt(synth_prices, blank, rebuilt):
+    days = sorted(synth_prices["date"].unique())
+    last, gone = pd.Timestamp(days[-1]), days[-1 - blank : -1]
+    holed = synth_prices[~((synth_prices["ticker"] == "AMZN") & synth_prices["date"].isin(gone))]
+    asked = []
+
+    def hourly(tickers, start, end):
+        asked.append(start)
+        return hourly_from_daily(synth_prices)(tickers, start, end)
+
+    out = P.fill_missing(holed, CFG.tickers, last, hourly=hourly)
+    assert bool(asked) == rebuilt
+    assert (P.missing_sessions(out, CFG.tickers, last) == []) == rebuilt

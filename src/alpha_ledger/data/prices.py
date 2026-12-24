@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import io
 import logging
+import time
+from collections import Counter
 
 import numpy as np
 import pandas as pd
@@ -31,6 +33,7 @@ log = logging.getLogger(__name__)
 PRICE_COLUMNS = ["date", "ticker", "open", "high", "low", "close", "adj_close", "volume", "source"]
 REBUILT = "yfinance_hourly"
 HISTORY = 253  # sessions the longest feature window looks back over
+MAX_GAP = 5  # sessions; a longer gap is a broken feed, not a blank day
 
 
 def _stooq_symbol(ticker: str) -> str:
@@ -39,28 +42,55 @@ def _stooq_symbol(ticker: str) -> str:
     return f"{ticker.lower()}.us"
 
 
-def fetch_yfinance(tickers: list[str], start: str, end: str | None = None) -> pd.DataFrame:
+def _yahoo(tickers: list[str], pause: float = 2.0, **kw) -> dict[str, pd.DataFrame]:
+    """One frame per ticker, asking again for any ticker that came back empty.
+
+    yfinance downloads in threads that share a small cache file. Now and then a
+    thread finds the file locked and gives up on its ticker without an error, as
+    happened to AMZN on 2026-12-24. So whatever is missing is asked for again,
+    this time without threads.
+    """
     import yfinance as yf
 
-    raw = yf.download(
-        tickers,
-        start=start,
-        end=end,
-        auto_adjust=False,
-        actions=False,
-        progress=False,
-        group_by="ticker",
-        threads=True,
-    )
+    out: dict[str, pd.DataFrame] = {}
+    for attempt in range(3):
+        left = [t for t in tickers if t not in out]
+        if not left:
+            break
+        if attempt:
+            log.warning("Asking Yahoo again for %s", ", ".join(left))
+            time.sleep(pause * attempt)
+        try:
+            raw = yf.download(
+                left,
+                auto_adjust=False,
+                progress=False,
+                group_by="ticker",
+                threads=attempt == 0,
+                **kw,
+            )
+        except Exception as e:  # yfinance raises many error types
+            log.warning("Yahoo failed: %s", e)
+            continue
+        if raw is None or raw.empty:
+            continue
+        for t in left:
+            if isinstance(raw.columns, pd.MultiIndex):
+                if t not in raw.columns.get_level_values(0):
+                    continue
+                df = raw[t]
+            else:
+                df = raw
+            df = df.dropna(subset=["Close"])
+            if len(df):
+                out[t] = df
+    return out
+
+
+def fetch_yfinance(tickers: list[str], start: str, end: str | None = None) -> pd.DataFrame:
     frames = []
-    for t in tickers:
-        if isinstance(raw.columns, pd.MultiIndex):
-            if t not in raw.columns.get_level_values(0):
-                continue
-            df = raw[t].copy()
-        else:
-            df = raw.copy()
-        df = df.rename(
+    for t, raw in _yahoo(tickers, start=start, end=end, actions=False).items():
+        df = raw.rename(
             columns={
                 "Open": "open",
                 "High": "high",
@@ -70,9 +100,6 @@ def fetch_yfinance(tickers: list[str], start: str, end: str | None = None) -> pd
                 "Volume": "volume",
             }
         )
-        df = df.dropna(subset=["close"])
-        if df.empty:
-            continue
         if "adj_close" not in df:
             df["adj_close"] = df["close"]
         df.index = pd.to_datetime(df.index).tz_localize(None).normalize()
@@ -177,27 +204,11 @@ def _whole_session(h: pd.DataFrame, day: pd.Timestamp) -> dict | None:
 
 def fetch_hourly(tickers: list[str], start: pd.Timestamp, end: pd.Timestamp) -> dict:
     """Hourly prices per ticker (UTC index), regular hours only, ``end`` exclusive."""
-    import yfinance as yf
-
-    raw = yf.download(
-        tickers,
-        start=start,
-        end=end,
-        interval="1h",
-        auto_adjust=False,
-        prepost=False,
-        progress=False,
-        group_by="ticker",
-        threads=True,
-    )
-    if raw.empty:
-        return {}
-    raw.index = pd.DatetimeIndex(raw.index)
-    raw.index = (
-        raw.index.tz_localize("UTC") if raw.index.tz is None else raw.index.tz_convert("UTC")
-    )
-    have = set(raw.columns.get_level_values(0))
-    return {t: raw[t].dropna(subset=["Close"]) for t in tickers if t in have}
+    out = _yahoo(tickers, start=start, end=end, interval="1h", prepost=False)
+    for h in out.values():
+        at = pd.DatetimeIndex(h.index)
+        h.index = at.tz_localize("UTC") if at.tz is None else at.tz_convert("UTC")
+    return out
 
 
 def fill_missing(
@@ -210,8 +221,13 @@ def fill_missing(
     check, the session before the gap is rebuilt the same way, and a ticker is
     left out unless that close is within 1% of the official one. The same day
     gives the factor that scales hourly volume, which also misses the auctions.
+    A ticker with more than ``MAX_GAP`` blank sessions is left alone.
     """
     holes = missing_sessions(df, tickers, last)
+    broken = sorted(t for t, n in Counter(t for _, t in holes).items() if n > MAX_GAP)
+    if broken:
+        log.warning("%s: over %d sessions missing, not rebuilt", ", ".join(broken), MAX_GAP)
+        holes = [(d, t) for d, t in holes if t not in broken]
     for day in sorted({d for d, _ in holes}):
         names = [t for d, t in holes if d == day]
         log.warning("No daily price on %s for %d symbols", day.date(), len(names))
