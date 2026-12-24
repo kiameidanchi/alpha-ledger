@@ -407,9 +407,11 @@
       { k: "Rank skill (IC)", v: ic, body: `<div class="t" style="margin-top:12px">Average daily rank correlation between the leaderboard and what happened next. 0 means no skill. Stock-ranking signals that funds pay for are often around 0.02 to 0.05.</div>` },
     ];
     const bt = ix.backtest;
+    const scored = ix.live_scored_days || 0;
+    const liveNote = scored < 150 ? ` The live record has ${scored} scored day${scored === 1 ? "" : "s"} so far. It needs about 150 before it means anything.` : "";
     const lead = bt && bt.var1 ? `<div class="stat lead"><div><div class="k">Next-day volatility vs GARCH</div><div class="v num">${pct(bt.var1.vs_garch, 0)}</div></div>` +
       (bt.var5 ? `<div><div class="k">5-day volatility vs GARCH</div><div class="v num">${pct(bt.var5.vs_garch, 0)}</div></div>` : "<div></div>") +
-      `<div class="t">The strongest result. Error of the volatility forecast against GARCH(1,1), the industry standard, over ${yearsOf(bt.var1)} years of out-of-sample tests (${bt.var1.start.slice(0, 4)} to ${bt.var1.end.slice(0, 4)}, all 21 stocks). Lower is better. The live score starts once the first sessions close.</div></div>` : "";
+      `<div class="t">The strongest result. Error of the volatility forecast against GARCH(1,1), the industry standard, over ${yearsOf(bt.var1)} years of out-of-sample tests (${bt.var1.start.slice(0, 4)} to ${bt.var1.end.slice(0, 4)}, all 21 stocks). Lower is better.${liveNote}</div></div>` : "";
     $("stat-grid").innerHTML = lead + cards.map((c) => `<div class="stat"><div class="k">${c.k.replace(/σ/g, '<span class="nt">σ</span>')}</div><div class="v num">${c.v}</div>${c.body}</div>`).join("");
   }
 
