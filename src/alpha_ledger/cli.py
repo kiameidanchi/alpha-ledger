@@ -45,6 +45,14 @@ def _cmd_backtest(args: argparse.Namespace) -> None:
     print(f"every score: {s['written_to']}")
 
 
+def _cmd_stress(args: argparse.Namespace) -> None:
+    import json
+
+    from alpha_ledger.validation.stress import run
+
+    print(json.dumps(run(source=args.data), indent=2))
+
+
 def _cmd_outputs(args: argparse.Namespace) -> None:
     import pandas as pd
 
@@ -223,6 +231,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-folds", type=int, default=None, help="stop early (smoke tests)")
     p.add_argument("--tasks", default=None, help="only run these tasks, e.g. 'relative'")
     p.set_defaults(func=_cmd_backtest)
+
+    p = sub.add_parser("stress", help="a tougher rival, trading costs and how long to wait")
+    p.add_argument("--data", default="auto")
+    p.set_defaults(func=_cmd_stress)
 
     p = sub.add_parser("outputs", help="portfolio, charts and dashboard history from a backtest")
     p.add_argument("--data", default="auto")

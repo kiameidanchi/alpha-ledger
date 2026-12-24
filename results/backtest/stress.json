@@ -1,0 +1,40 @@
+{
+  "data": "snapshot:2026-12-19",
+  "rival": {
+    "var1": {
+      "qlike_log_har": 0.46572050713280255,
+      "qlike_ensemble": 0.3966451385397412,
+      "log_har_vs_garch": -0.10381771376883409,
+      "ensemble_vs_log_har": -0.14831936222504405,
+      "dm_t": -10.1084633917452,
+      "days": 3447
+    },
+    "var5": {
+      "qlike_log_har": 0.31944294267774115,
+      "qlike_ensemble": 0.28801353766417365,
+      "log_har_vs_garch": -0.10800078585640738,
+      "ensemble_vs_log_har": -0.09838816519191018,
+      "dm_t": -5.574438714570648,
+      "days": 3443
+    }
+  },
+  "ranking": {
+    "annual_before_costs": 0.14625520155002647,
+    "traded_per_day": 1.9043528728961117,
+    "break_even_cost_per_trade": 0.0003047637820642172
+  },
+  "live_days_needed": {
+    "volatility_vs_garch": {
+      "even_chance": 151,
+      "80_percent": 309
+    },
+    "volatility_vs_log_har": {
+      "even_chance": 130,
+      "80_percent": 265
+    },
+    "ranking": {
+      "even_chance": 472,
+      "80_percent": 963
+    }
+  }
+}
