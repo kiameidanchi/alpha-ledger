@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -26,6 +26,10 @@ class Config:
         """Resolve a repo-relative path from the config."""
         p = Path(rel)
         return p if p.is_absolute() else self.root / p
+
+    def using(self, section: str, **changes: Any) -> Config:
+        """A copy with some settings of one section changed."""
+        return replace(self, raw={**self.raw, section: {**self.raw[section], **changes}})
 
     @property
     def tickers(self) -> list[str]:

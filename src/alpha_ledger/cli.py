@@ -37,6 +37,12 @@ def _cmd_backtest(args: argparse.Namespace) -> None:
     tasks = args.tasks.split(",") if args.tasks else None
     s = run(source=args.data, end=args.end, max_folds=args.max_folds, tasks=tasks)
     print(f"backtest {s['run_id']}: {s['first_test']}..{s['last_test']}, {s['n_folds']} folds")
+    for task, metric in (("direction", "logloss"), ("var1", "qlike"), ("var5", "qlike")):
+        rows = sorted((r for r in s["tasks"].get(task, []) if r[metric]), key=lambda r: r[metric])
+        if rows:
+            best = ", ".join(f"{r['model']} {r[metric]:.3f}" for r in rows[:4])
+            print(f"  {task:<9} {metric} (lower is better): {best}")
+    print(f"every score: {s['written_to']}")
 
 
 def _cmd_outputs(args: argparse.Namespace) -> None:

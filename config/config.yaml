@@ -115,6 +115,8 @@ validation:
   tune_every: 4            # re-run the nested search every 4th refit (yearly)
   ensemble_min_days: 252   # out-of-sample history needed before stacking starts
   min_train_days: 1000
+  sample:                  # the bundled sample holds three years, about 750 days
+    min_train_days: 500
 
 models:
   logistic:

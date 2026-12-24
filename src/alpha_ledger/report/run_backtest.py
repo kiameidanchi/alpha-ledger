@@ -49,12 +49,19 @@ def run(
     the v2 relative task without re-running everything)."""
     cfg = cfg or load_config()
     prices, macro, label = load_dataset(source, cfg)
+    if label == "sample":
+        cfg = cfg.using("validation", **cfg["validation"]["sample"])
     log.info("data: %s (%d price rows)", label, len(prices))
     panel = B.prepare_panel(prices, macro, cfg)
     feats = B.model_features(panel)
     all_models = B.default_models(cfg, feats)
     models = {t: ms for t, ms in all_models.items() if tasks is None or t in tasks}
     folds = B.folds_for(panel, cfg, end=end)
+    if not folds:
+        need = cfg["validation"]["min_train_days"]
+        raise SystemExit(
+            f"not enough history: {label} has {panel['date'].nunique()} days, needs {need} before the first test"
+        )
     if max_folds:
         folds = folds[:max_folds]
     ckpt = cfg.path("artifacts/backtest/checkpoints") / label.replace(":", "-")
@@ -118,4 +125,4 @@ def run(
                 {t: v for t, v in tables.items() if tasks is None or t in tasks},
             ),
         )
-    return summary
+    return {**summary, "written_to": str(out.relative_to(cfg.root))}
