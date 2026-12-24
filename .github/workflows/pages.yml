@@ -1,6 +1,7 @@
-name: Dashboard
+name: Pages
 
-# Publishes site/ (the dashboard) to GitHub Pages whenever its data changes.
+# Publishes site/ to GitHub Pages whenever it changes: the numbers that
+# kiameidanchi.com/trades shows, and a page that forwards visitors of the old dashboard.
 on:
   push:
     branches: [main]

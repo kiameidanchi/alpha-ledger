@@ -1,87 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>alpha-ledger · live record</title>
-  <meta name="description" content="A live, public test of whether machine learning can predict US stocks. Every prediction is committed before the market opens.">
-  <link rel="stylesheet" href="style.css">
-  <script src="vendor/chart-4.4.6.js" defer></script>
-  <script src="app.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>alpha-ledger has moved</title>
+<link rel="canonical" href="https://kiameidanchi.com/trades/">
+<meta http-equiv="refresh" content="0; url=https://kiameidanchi.com/trades/#record">
+<style>:root { color-scheme: light dark; font: 18px/1.6 system-ui, sans-serif; } body { max-width: 34rem; margin: 15vh auto; padding: 0 1.25rem; }</style>
 </head>
 <body>
-  <header class="masthead">
-    <div class="wrap">
-      <p class="eyebrow mono">research ledger · simulated · not financial advice</p>
-      <h1>alpha-ledger</h1>
-      <p class="lede">Can machine learning predict the stock market? Every live prediction is committed to git before the market opens and never edited afterwards. The backtest history comes from models trained only on earlier data.</p>
-      <dl class="stamp mono" aria-label="Ledger status">
-        <div><dt>last close scored</dt><dd id="stamp-asof">loading</dd></div>
-        <div><dt>live days</dt><dd id="stamp-days">0</dd></div>
-        <div><dt>models live</dt><dd id="stamp-models">0</dd></div>
-      </dl>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <section aria-labelledby="h-headline" class="section">
-      <h2 id="h-headline">The honest headline</h2>
-      <div class="cards" id="headline-cards"></div>
-    </section>
-
-    <section aria-labelledby="h-explore" class="section">
-      <div class="section-head">
-        <h2 id="h-explore">Predicted against actual</h2>
-        <div class="seg" role="group" aria-label="Which record to show">
-          <button type="button" data-period="backtest" aria-pressed="true">Backtest, last 2 years</button>
-          <button type="button" data-period="live" aria-pressed="false">Live</button>
-        </div>
-      </div>
-      <div class="chips" id="ticker-chips" role="group" aria-label="Choose a stock"></div>
-      <p class="note" id="explore-note"></p>
-      <div class="grid2">
-        <figure class="panel">
-          <figcaption><span class="mono label">direction</span><span id="dir-summary"></span></figcaption>
-          <div class="chart-box"><canvas id="chart-dir" role="img" aria-label="Predicted probability of an up day against what happened"></canvas></div>
-        </figure>
-        <figure class="panel">
-          <figcaption><span class="mono label">volatility</span><span id="vol-summary"></span></figcaption>
-          <div class="chart-box"><canvas id="chart-vol" role="img" aria-label="Predicted against realised daily volatility"></canvas></div>
-        </figure>
-      </div>
-    </section>
-
-    <section aria-labelledby="h-board" class="section">
-      <h2 id="h-board">Live scoreboard</h2>
-      <p class="note">Each live model against its baseline on exactly the same days and stocks. Direction uses accuracy (reference: momentum, the best baseline in the backtest). Volatility uses QLIKE, where lower is better (baseline: GARCH(1,1)).</p>
-      <div class="table-scroll"><table id="board" class="ledger-table"></table></div>
-    </section>
-
-    <section aria-labelledby="h-portfolio" class="section">
-      <div class="section-head">
-        <h2 id="h-portfolio">Simulated $10,000 portfolio</h2>
-        <div class="seg" role="group" aria-label="Which portfolio record to show">
-          <button type="button" data-pf="backtest" aria-pressed="true">Backtest</button>
-          <button type="button" data-pf="live" aria-pressed="false">Live</button>
-        </div>
-      </div>
-      <p class="note">Trades on the ensemble's signals at the next day's open, pays 5 bp commission plus 5 bp slippage on every trade, sizes positions to a 15% volatility target, long only. Paper money only.</p>
-      <figure class="panel wide">
-        <div class="chart-box tall"><canvas id="chart-pf" role="img" aria-label="Simulated portfolio value against buying and holding SPY"></canvas></div>
-      </figure>
-      <div class="table-scroll"><table id="pf-stats" class="ledger-table compact"></table></div>
-    </section>
-
-    <section aria-labelledby="h-versions" class="section">
-      <h2 id="h-versions">Model versions</h2>
-      <p class="note">Every model tried, including the ones that failed the backtest gate. A model goes live only if it beats its baseline in the walk-forward backtest with a Diebold-Mariano p-value under 0.05.</p>
-      <div class="table-scroll"><table id="versions" class="ledger-table"></table></div>
-    </section>
-  </main>
-
-  <footer class="wrap footer">
-    <p>Research only. Not financial advice. All portfolio figures are simulated. The stock list is today's large companies, which flatters any backtest (survivorship bias).</p>
-    <p class="mono"><a href="https://github.com/kiameidanchi/alpha-ledger">github.com/kiameidanchi/alpha-ledger</a> · MIT licence</p>
-  </footer>
+<p>The dashboard is now part of <a href="https://kiameidanchi.com/trades/#record">kiameidanchi.com/trades</a>, under Track record.</p>
 </body>
 </html>

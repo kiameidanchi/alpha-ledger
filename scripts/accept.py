@@ -5,7 +5,7 @@ repository. They hand their files to a second, small job, which runs this script
 before it commits:
 
     python3 scripts/accept.py ledger NEW    only added rows, with an unbroken hash chain
-    python3 scripts/accept.py report NEW    only charts, dashboard data and the generated parts of the README
+    python3 scripts/accept.py report NEW    only charts, data files and the generated parts of the README
     python3 scripts/accept.py models NEW    only the description of a new model bundle
 
 NEW is a folder laid out like the repository. One file that isn't allowed stops everything.

@@ -42,6 +42,8 @@ desktop.ini
 .idea/
 
 # Tooling output
+node_modules/
+.wrangler/
 .playwright/
 test-results/
 _to_delete/

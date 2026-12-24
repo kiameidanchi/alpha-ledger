@@ -1,31 +1,41 @@
-"""Build the data for kiameidanchi.com/trades.
+"""Write the data files for kiameidanchi.com/trades.
 
-For each stock: daily candles (split-adjusted, as charting sites show them),
-plus everything the models said about each session:
+The files hold percentages and forecasts, never prices: Yahoo's data is for
+personal use, so its prices aren't passed on. Each day's open, high, low and
+close are thousandths of a percent against the close before, and volume is a
+percentage of the stock's usual volume. Multiply every price by any number and
+the files stay the same, so no price can be read back from them.
 
-* a **ghost candle** per session, predicted after the previous close. It opens
-  at that close, closes at close * exp(mu) with mu = (2p - 1) * sigma *
-  sqrt(2/pi) (the expected move if its sign follows P(up) and its size follows
-  the volatility forecast), and has wicks at +/- 1 sigma;
-* whether the real close landed inside the predicted 1- and 2-sigma ranges
-  (a well-calibrated forecast should catch about 68% and 95%);
-* P(beats SPY) from the v2 relative model, which ranks the stocks daily;
-* a **forecast cone** for the next five sessions from the 5-day volatility
-  forecast: +/- sigma5 * sqrt(k) after k sessions.
+For each stock:
 
-Two outputs:
-* the full history, bundled into the static site (``build/trades-site``);
-* the last ``recent_days`` sessions, written to ``site/trades-data`` and
-  committed daily. Once the repo is public the page fetches these from GitHub,
-  so the static site keeps itself up to date with no deploy keys.
+* the daily moves;
+* what the models said about each session after the previous close: P(up), one
+  standard deviation, P(beats SPY), and whether the direction was right and the
+  close landed inside one and two standard deviations (a well-calibrated
+  forecast should catch about 68% and 95%);
+* the forecast for the next session, and a cone for the next five from the
+  5-day volatility forecast: +/- sigma5 * sqrt(k) after k sessions.
+
+The page turns P(up) and sigma into "ghost candles": one opens at the previous
+close, leans by mu = (2p - 1) * sigma * sqrt(2/pi) (the expected move if its
+sign follows P(up) and its size follows the volatility forecast), and has wicks
+at +/- 1 sigma.
+
+Four kinds of file in ``site/trades-data``:
+
+* ``index.json``: the list of stocks, the ranking and the scores;
+* ``record.json``: the track record, with the paper portfolio and every model;
+* ``recent/<stock>.json``: from 1 January of last year, rewritten every night;
+* ``history/<stock>.json``: everything before that. It changes once a year, so
+  the nightly commits stay small.
 """
 
 from __future__ import annotations
 
 import json
 import math
-import shutil
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -34,24 +44,35 @@ import pandas as pd
 from alpha_ledger import calendar as cal
 from alpha_ledger.config import Config, load_config
 from alpha_ledger.ledger import store
+from alpha_ledger.models.base import PROB_TASKS
+from alpha_ledger.report.live_report import REFERENCE, live_portfolio, live_scoreboard, nice
 
-K = math.sqrt(2 / math.pi)
 TASKS = ["direction", "var1", "var5", "relative"]
+MOVE = 100_000  # daily moves are written in thousandths of a percent
+CHANCE = 10_000  # chances and standard deviations in hundredths of a percent
+START_MONEY = 10_000  # what the paper portfolio begins with, in dollars
+MATURE = 150  # scored days a live record needs before its yearly figures mean anything
 
 
-def ghost(prev_close: float, p: float, var: float) -> dict:
-    s = math.sqrt(max(var, 0.0))
-    mu = (2 * p - 1) * s * K
-    return {
-        "o": prev_close,
-        "c": prev_close * math.exp(mu),
-        "h": prev_close * math.exp(s),
-        "l": prev_close * math.exp(-s),
-    }
+def _day(d: pd.Timestamp) -> int:
+    """Days since 1 January 1970."""
+    return (pd.Timestamp(d) - pd.Timestamp("1970-01-01")).days
 
 
-def _ts(d: pd.Timestamp) -> int:
-    return int(pd.Timestamp(d).tz_localize("UTC").timestamp())
+def daily_moves(px: pd.DataFrame) -> dict[str, list[int]]:
+    """Open, high, low and close of each day in thousandths of a percent.
+
+    Each day is measured from the rounded close before it, not from the real
+    one, so rounding errors can't add up over the years. The first day has no
+    close before it and is measured from its own.
+    """
+    out: dict[str, list[int]] = {k: [] for k in "ohlc"}
+    before = float(px["close"].iloc[0])
+    for row in px[["open", "high", "low", "close"]].itertuples(index=False):
+        for k, x in zip("ohlc", row, strict=True):
+            out[k].append(round(MOVE * (float(x) / before - 1)))
+        before *= 1 + out["c"][-1] / MOVE
+    return out
 
 
 def _wide(df: pd.DataFrame, date_col: str, source: str) -> pd.DataFrame:
@@ -99,74 +120,100 @@ def _r(x, n=4):
 
 
 def stock_payload(t: str, px: pd.DataFrame, preds: pd.DataFrame) -> dict:
-    px = px.sort_values("date")
+    """Everything the page shows about one stock, over the whole history."""
+    px = px.sort_values("date").reset_index(drop=True)
     dates = list(px["date"])
     close = px["close"].to_numpy(float)
     pos = {d: i for i, d in enumerate(dates)}
-    candles = {
-        "t": [_ts(d) for d in dates],
-        "o": px["open"].round(4).tolist(),
-        "h": px["high"].round(4).tolist(),
-        "l": px["low"].round(4).tolist(),
-        "c": px["close"].round(4).tolist(),
-        "v": px["volume"].fillna(0).astype(np.int64).tolist(),
+    n = len(dates)
+    out = {
+        "ticker": t,
+        "day": [_day(d) for d in dates],
+        **daily_moves(px),
+        "volume": px["volume"].fillna(0).to_numpy(float),
+        "p": [None] * n,
+        "s": [None] * n,
+        "r": [None] * n,
+        "result": [None] * n,
+        "live": [False] * n,
+        "next": None,
     }
-    gh = {k: [] for k in ["t", "o", "h", "l", "c", "p", "s", "rel", "src", "hit", "in1", "in2"]}
-    nxt = None
     for r in preds[preds["ticker"] == t].sort_values("as_of").itertuples():
         d = pd.Timestamp(r.as_of)
         if d not in pos:
             continue
-        i = pos[d]
-        prev = float(close[i])
+        i = pos[d] + 1  # the session the forecast is for
+        prev = float(close[i - 1])
         sig = math.sqrt(max(float(r.var1), 0.0))
-        gc = ghost(prev, float(r.direction), float(r.var1))
         rel = None if pd.isna(r.relative) else float(r.relative)
-        if i + 1 < len(dates):
-            act = float(close[i + 1])
+        if i < n:
+            act = float(close[i])
             z = abs(math.log(act / prev)) / sig if sig > 0 else np.inf
-            gh["t"].append(_ts(dates[i + 1]))
-            for k in "ohlc":
-                gh[k].append(round(gc[k], 4))
-            gh["p"].append(round(float(r.direction), 4))
-            gh["s"].append(round(sig, 5))
-            gh["rel"].append(_r(rel))
-            gh["src"].append("L" if r.source == "live" else "B")
-            gh["hit"].append(int((r.direction > 0.5) == (act > prev)))
-            gh["in1"].append(int(z <= 1))
-            gh["in2"].append(int(z <= 2))
+            out["p"][i] = round(CHANCE * (float(r.direction) - 0.5))
+            out["s"][i] = round(CHANCE * sig)
+            out["r"][i] = None if rel is None else round(CHANCE * (rel - 0.5))
+            right = (r.direction > 0.5) == (act > prev)
+            out["result"][i] = int(right) + 2 * int(z <= 1) + 4 * int(z <= 2)
+            out["live"][i] = r.source == "live"
         else:
             sessions = [cal.next_session(d)]
             for _ in range(4):
                 sessions.append(cal.next_session(sessions[-1]))
             s5 = math.sqrt(max(float(r.var5), 0.0)) if not pd.isna(r.var5) else sig
-            nxt = {
-                "t": _ts(sessions[0]),
+            out["next"] = {
+                "day": _day(sessions[0]),
                 "date": sessions[0].strftime("%Y-%m-%d"),
                 "as_of": d.strftime("%Y-%m-%d"),
                 "p": round(float(r.direction), 4),
                 "sigma": round(sig, 5),
-                "sigma5": round(s5, 5),
                 "rel": _r(rel),
                 "source": r.source,
-                "base": round(prev, 4),
-                **{k: round(v, 4) for k, v in gc.items()},
                 "cone": {
-                    "t": [_ts(s) for s in sessions],
+                    "day": [_day(x) for x in sessions],
                     "k": [round(s5 * math.sqrt(k + 1), 5) for k in range(5)],
                 },
             }
-    return {"ticker": t, "candles": candles, "ghost": gh, "next": nxt}
-
-
-def _tail(payload: dict, n: int) -> dict:
-    out = dict(payload)
-    out["candles"] = {k: v[-n:] for k, v in payload["candles"].items()}
-    t0 = out["candles"]["t"][0]
-    g = payload["ghost"]
-    keep = [i for i, t in enumerate(g["t"]) if t >= t0]
-    out["ghost"] = {k: [v[i] for i in keep] for k, v in g.items()}
     return out
+
+
+def recent_start(last_session: pd.Timestamp) -> pd.Timestamp:
+    """The nightly files begin on 1 January of last year, so they always cover a full year."""
+    return pd.Timestamp(year=pd.Timestamp(last_session).year - 1, month=1, day=1)
+
+
+def cut(payload: dict, start: int, stop: int, usual_volume: float) -> dict:
+    """One file: the sessions from ``start`` to ``stop``, written as short as possible.
+
+    ``day`` holds the first date and then the gaps. ``p``, ``s``, ``r`` and
+    ``result`` begin at the first session that had a forecast, number ``from``.
+    ``result`` has one character a session: 1 for the right direction, plus 2 for
+    inside one standard deviation, plus 4 for inside two, or "-".
+    """
+    day = payload["day"][start:stop]
+    has = [i for i in range(start, stop) if payload["p"][i] is not None]
+    first = has[0] if has else stop
+    out = {
+        "ticker": payload["ticker"],
+        "day": day[:1] + [b - a for a, b in pairwise(day)],
+        **{k: payload[k][start:stop] for k in "ohlc"},
+        "v": [round(100 * x / usual_volume) for x in payload["volume"][start:stop]],
+        "from": first - start,
+        **{k: payload[k][first:stop] for k in "psr"},
+        "result": "".join("-" if x is None else str(x) for x in payload["result"][first:stop]),
+        "live": [i - start for i in range(start, stop) if payload["live"][i]],
+    }
+    if stop == len(payload["day"]):
+        out["next"] = payload["next"]
+    return out
+
+
+def split(payload: dict, first_recent: pd.Timestamp) -> tuple[dict, dict]:
+    """The yearly file with the past and the nightly file that follows on from it."""
+    n = len(payload["day"])
+    at = next((i for i, d in enumerate(payload["day"]) if d >= _day(first_recent)), n)
+    past = payload["volume"][:at] if at else payload["volume"]
+    usual = float(np.mean(past)) or 1.0
+    return cut(payload, 0, at, usual), cut(payload, at, n, usual)
 
 
 def live_status(preds: pd.DataFrame, last_session: pd.Timestamp) -> dict:
@@ -215,20 +262,20 @@ def summary(
     tick = []
     cov1, cov2, hits = [], [], []
     for t, p in payloads.items():
-        c = p["candles"]["c"]
-        g = p["ghost"]
-        cov1 += g["in1"][-252:]
-        cov2 += g["in2"][-252:]
-        hits += g["hit"][-252:]
+        year = [x for x in p["result"] if x is not None][-252:]
+        hit, in1, in2 = ([int(bool(x & bit)) for x in year] for bit in (1, 2, 4))
+        cov1 += in1
+        cov2 += in2
+        hits += hit
         nx = p["next"]
+        c = prices.loc[prices["ticker"] == t].sort_values("date")["close"].to_numpy(float)
         tick.append(
             {
                 "ticker": t,
-                "last": round(c[-1], 2),
                 "chg": round(c[-1] / c[-2] - 1, 5),
                 "next": None if nx is None else {k: nx[k] for k in ("p", "sigma", "rel", "date")},
-                "hit_252": _r(np.mean(g["hit"][-252:])) if g["hit"] else None,
-                "in1_252": _r(np.mean(g["in1"][-252:])) if g["in1"] else None,
+                "hit_252": _r(np.mean(hit)) if hit else None,
+                "in1_252": _r(np.mean(in1)) if in1 else None,
             }
         )
     # Leaderboards: the newest ranking, and how the previous one turned out.
@@ -300,48 +347,119 @@ def summary(
     }
 
 
+def curve(dates: list, before: pd.Timestamp, ours, spy, stats: dict, spy_stats: dict) -> dict:
+    """The paper portfolio next to holding SPY, in whole dollars, from the $10,000 it starts with.
+
+    The yearly figures only mean something over a long time, so a short record
+    has none of them.
+    """
+    day = [_day(before), *(_day(d) for d in dates)]
+    keep = ["total_return"]
+    if stats.get("days", 0) >= MATURE:
+        keep += ["cagr", "ann_vol", "sharpe", "max_drawdown"]
+    return {
+        "day": day[:1] + [b - a for a, b in pairwise(day)],
+        "ours": [START_MONEY, *(round(float(x)) for x in ours)],
+        "spy": [START_MONEY, *(round(float(x)) for x in spy)],
+        "days": int(stats.get("days", len(day) - 1)),
+        "stats": {k: [_r(stats.get(k)), _r(spy_stats.get(k))] for k in keep},
+    }
+
+
+def track_record(cfg: Config, prices: pd.DataFrame) -> dict:
+    """The paper portfolio, and every model that was tried: how it tested and how it does live."""
+    ledger = cfg["ledger"]
+    both = {
+        kind: pd.concat(
+            [pd.DataFrame(store.read(cfg.path(ledger[f]))) for f in (kind, f"shadow_{kind}")],
+            ignore_index=True,
+        )
+        for kind in ("predictions_file", "scores_file")
+    }
+    board = live_scoreboard(both["scores_file"])
+    live = {(r["task"], r["model"], str(r["version"])): r for r in board.to_dict("records")}
+    versions = cfg.path(ledger["versions_file"])
+    tried = json.loads(versions.read_text(encoding="utf-8"))["models"] if versions.exists() else []
+
+    def right(model: str, share: float) -> float:
+        """How often it was right. A coin flip is right half the time by definition."""
+        return 0.5 if model == "coin_flip" else share
+
+    models = []
+    for m in tried:
+        task, name, test = m["task"], m["model"], m["backtest"]
+        rival = next(x for x in tried if x["task"] == task and x["model"] == REFERENCE[task])
+        now = live.get((task, name, str(m["version"])))
+        if task in PROB_TASKS:  # judged by how often it was right
+            score = right(name, test["accuracy"])
+            vs = score - right(rival["model"], rival["backtest"]["accuracy"])
+            today = right(name, now["accuracy"]) if now else None
+        else:  # judged by its error
+            score, vs = test["qlike"], test["qlike_ratio"] - 1
+            today = now["loss"] if now else None
+        baseline = m["family"] == "baseline" or name == rival["model"]
+        models.append(
+            {
+                "task": task,
+                "model": nice(name),
+                "state": "baseline" if baseline else m["status"],
+                "rival": name == rival["model"],
+                "test": _r(score),
+                "vs": _r(vs),
+                "live": _r(today),
+                "days": int(now["days"]) if now else 0,
+            }
+        )
+    paper = {}
+    weekly = cfg.path(cfg["site"]["data_dir"]) / "backtest" / "portfolio.json"
+    if weekly.exists():
+        w = json.loads(weekly.read_text(encoding="utf-8"))
+        dates = [pd.Timestamp(d) for d in w["dates"]]
+        before = dates[0] - pd.Timedelta(days=7)
+        paper["test"] = curve(dates, before, w["equity"], w["spy"], w["stats"], w["spy_stats"])
+    pf = (
+        live_portfolio(both["predictions_file"], prices, cfg)
+        if len(both["predictions_file"])
+        else None
+    )
+    if pf is not None:
+        b = pf["book"]
+        before = cal.previous_session(b.index[0])
+        paper["live"] = curve(
+            list(b.index), before, b["equity"], b["spy_equity"], pf["stats"], pf["spy_stats"]
+        )
+    return {"paper": paper, "models": models}
+
+
 def build(
     prices: pd.DataFrame,
     cfg: Config | None = None,
     backtest_preds: pd.DataFrame | None = None,
     out_dir: Path | None = None,
-    recent_dir: Path | None = None,
-    recent_days: int = 260,
 ) -> Path:
     cfg = cfg or load_config()
-    out_dir = out_dir or cfg.path("build/trades-site")
-    recent_dir = recent_dir or cfg.path("site/trades-data")
-    site = out_dir / "trades"
-    if site.exists():
-        shutil.rmtree(site)
-    shutil.copytree(cfg.path("trades"), site, ignore=shutil.ignore_patterns("wrangler.*", "*.md"))
-    # Cache rules for Cloudflare static assets. Living at the root also keeps the
-    # trades/ folder intact when the dashboard uploader unwraps a single top folder.
-    (out_dir / "_headers").write_text(
-        "/trades/data/*\n  Cache-Control: public, max-age=900\n"
-        "/trades/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n"
-    )
-    data = site / "data"
-    data.mkdir(parents=True, exist_ok=True)
-    recent_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = out_dir or cfg.path("site/trades-data")
+    for name in ("recent", "history"):
+        (out_dir / name).mkdir(parents=True, exist_ok=True)
 
     preds = ensemble_predictions(cfg, backtest_preds)
+    prices = prices[prices["ticker"].isin(cfg.tickers)]
     payloads = {}
     for t in cfg.tickers:
         px = prices[prices["ticker"] == t]
         if len(px) > 2:
             payloads[t] = stock_payload(t, px, preds)
-    meta = summary(
-        payloads, preds, prices[prices["ticker"].isin(cfg.tickers)], cfg["universe"]["benchmark"]
-    )
+    meta = summary(payloads, preds, prices, cfg["universe"]["benchmark"])
     meta["backtest"] = backtest_headline(cfg.path("results/backtest/summary.json"))
 
     def dump(path: Path, obj) -> None:
         path.write_text(json.dumps(obj, separators=(",", ":"), allow_nan=False), encoding="utf-8")
 
+    first_recent = recent_start(prices["date"].max())
     for t, p in payloads.items():
-        dump(data / f"{t}.json", p)
-        dump(recent_dir / f"{t}.json", _tail(p, recent_days))
-    dump(data / "index.json", meta)
-    dump(recent_dir / "index.json", meta)
-    return site
+        history, recent = split(p, first_recent)
+        dump(out_dir / "history" / f"{t}.json", history)
+        dump(out_dir / "recent" / f"{t}.json", recent)
+    dump(out_dir / "record.json", track_record(cfg, prices))
+    dump(out_dir / "index.json", meta)
+    return out_dir

@@ -1,0 +1,17 @@
+{
+  "name": "alpha-ledger-trades",
+  "private": true,
+  "type": "module",
+  "description": "The page at kiameidanchi.com/trades",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "lightweight-charts": "5.4.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

@@ -15,8 +15,8 @@
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/figures/dashboard-dark.png">
-  <img alt="The alpha-ledger dashboard: headline results, predicted against actual direction and volatility for one stock, and the simulated portfolio against SPY" src="results/figures/dashboard-light.png" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="results/figures/trades-dark.png">
+  <img alt="kiameidanchi.com/trades: forecast candles over the real ones for SPY, the expected range for the next five days, and the forecasts for the next session" src="results/figures/trades-light.png" width="100%">
 </picture>
 
 </div>
@@ -29,7 +29,7 @@ A third question, **which stock beats the market tomorrow**, sits in between. As
 
 **How long until the live record means anything?** Longer than a few good weeks. If the volatility edge is as large live as in the backtest, it has an even chance of showing after about 150 trading days (seven months), and four chances in five after about 310. The ranking needs around two years for an even chance.
 
-**See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks. The [research dashboard](https://kiameidanchi.github.io/alpha-ledger/) has the scoreboard, every model version and the simulated portfolio.
+**See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks. The [Track record](https://kiameidanchi.com/trades/#record) tab has the simulated portfolio and every model tried, including the ones that failed.
 
 <!-- SCOREBOARD:START -->
 *Live record: 2 trading days scored. Newest forecast: made after the close of 2026-12-24.*
@@ -93,7 +93,7 @@ flowchart LR
     B --> C["Models<br/>baselines · GARCH · ML"]
     C --> D["Ensemble<br/>stacked, out-of-sample"]
     D --> E["Ledger<br/>committed before the open"]
-    E --> F["Dashboard<br/>and this README"]
+    E --> F["kiameidanchi.com/trades<br/>and this README"]
 ```
 
 Every weekday after the US close, a GitHub Actions job downloads fresh data, scores yesterday's predictions against what happened, and predicts the next session for 21 large US stocks. It appends the predictions to a hash-chained ledger and commits it before the market opens. A commit's own date can be faked, so each forecast also gets a time stamp from [Sigstore](https://www.sigstore.dev), a public log outside this project, and `python3 scripts/check_time.py` checks every stamp. The first three forecasts, for 21, 22 and 24 December 2026, are older than the stamps. A model only reaches the live ledger after beating its baseline in a purged walk-forward backtest, and no past row can be changed without breaking every hash after it.
@@ -116,7 +116,7 @@ uv sync --extra dev
 uv run alpha-ledger backtest --data sample --max-folds 2
 ```
 
-The third command runs a two-fold smoke test on the bundled sample. `uv run pytest` runs the test suite. `uv run python -m http.server -d site` serves the dashboard at <http://localhost:8000>.
+The third command runs a two-fold smoke test on the bundled sample. `uv run pytest` runs the test suite. `cd trades && npm ci && npm run build` builds the page into `build/trades-site`.
 
 ## Methodology
 

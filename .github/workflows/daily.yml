@@ -6,6 +6,9 @@ name: Daily ledger
 # outcome was known. Predictions are saved first; charts and the /trades data
 # follow, so nothing slow can ever delay the proof.
 #
+# kiameidanchi.com/trades reads its numbers from GitHub Pages (trades/worker.js),
+# so the last step of all publishes site/ there.
+#
 # GitHub starts scheduled jobs late, sometimes by hours, and the price vendor
 # sometimes publishes late too. So the job tries through the night until the
 # next open and does nothing once the forecast is in the ledger.
@@ -173,13 +176,8 @@ jobs:
         with:
           name: prices
           path: data/cache
-      - name: README, charts and dashboard data
+      - name: README and charts
         run: uv run --no-sync alpha-ledger publish --data cache
-      - name: Dashboard screenshot for the README
-        continue-on-error: true
-        run: |
-          uv run --no-sync playwright install --with-deps chromium
-          uv run --no-sync python scripts/screenshot.py
       - name: Refresh the /trades data
         continue-on-error: true
         run: uv run --no-sync alpha-ledger trades-build --data cache
@@ -202,7 +200,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      actions: write   # to start the Dashboard workflow after committing
+      actions: write   # to start the Pages workflow after committing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -214,18 +212,18 @@ jobs:
           path: ${{ runner.temp }}/new
       - name: Accept only charts, data and the generated parts of the README
         run: python3 scripts/accept.py report "$RUNNER_TEMP/new"
-      - name: Commit scores and dashboard
+      - name: Commit scores and data
         run: |
           git config user.name "Kia"
           git config user.email "294920730+kiameidanchi@users.noreply.github.com"
           git add README.md results/figures site/data site/trades-data
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -q -m "[ledger] scores and dashboard update"
+          git commit -q -m "[ledger] scores and charts"
           for i in 1 2 3; do git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0; sleep 10; done
           echo "::error::could not save the report" && exit 1
       # Commits pushed with the job's own token don't start other workflows,
-      # so the dashboard deploy is started explicitly.
-      - name: Publish the dashboard
+      # so publishing is started explicitly.
+      - name: Publish the data
         if: github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,17 +1,16 @@
 {
-  // Static site for kiameidanchi.com/trades, redeployed by the daily job.
-  // A Worker route takes precedence over the main site's custom domain for
-  // these paths only, so the rest of kiameidanchi.com is untouched.
+  // The page and the small program that brings it last night's numbers, in one Worker:
+  //   npm run build && npx wrangler dev       to try both at http://localhost:8787/trades/
+  // kiameidanchi.com runs them as two, because Cloudflare's upload form only takes finished
+  // files: the page on /trades*, and worker.js on /trades/live/*.
   "name": "alpha-ledger-trades",
+  "main": "worker.js",
   "compatibility_date": "2026-12-18",
   "assets": {
     "directory": "../build/trades-site",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "none"
+    "run_worker_first": ["/trades/live/*"]
   },
   "workers_dev": false,
-  "routes": [
-    { "pattern": "kiameidanchi.com/trades*", "zone_name": "kiameidanchi.com" },
-    { "pattern": "www.kiameidanchi.com/trades*", "zone_name": "kiameidanchi.com" }
-  ]
+  "observability": { "enabled": false }
 }

@@ -1,9 +1,11 @@
-"""Screenshot the dashboard in light and dark mode for the README.
+"""Take the README's picture of kiameidanchi.com/trades, in light and in dark.
 
+    cd trades && npm ci && npm run build && cd ..
     uv run python scripts/screenshot.py
 
-Serves ./site on a local port, opens it in headless Chromium (Playwright),
-waits for the charts, and writes results/figures/dashboard-{light,dark}.png.
+Run it by hand when the page's design changes. It serves build/trades-site on a
+local port, opens it in headless Chromium (Playwright), waits for the chart, and
+writes results/figures/trades-{light,dark}.png.
 """
 
 from __future__ import annotations
@@ -11,56 +13,44 @@ from __future__ import annotations
 import functools
 import http.server
 import os
-import socketserver
 import sys
 import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def serve(directory: Path) -> tuple[socketserver.TCPServer, int]:
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(directory))
-    handler.log_message = lambda *a, **k: None
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    return httpd, httpd.server_address[1]
+SITE = ROOT / "build" / "trades-site"
+SIZE = {"width": 1280, "height": 800}
 
 
 def main() -> int:
+    from PIL import Image
     from playwright.sync_api import sync_playwright
 
-    out = ROOT / "results" / "figures"
-    out.mkdir(parents=True, exist_ok=True)
-    httpd, port = serve(ROOT / "site")
+    if not (SITE / "trades" / "index.html").exists():
+        print("Build the page first: cd trades && npm ci && npm run build")
+        return 1
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SITE))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     errors: list[str] = []
-    try:
-        with sync_playwright() as p:
-            exe = os.environ.get("CHROME_PATH")
-            browser = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
-            for scheme in ("light", "dark"):
-                ctx = browser.new_context(
-                    viewport={"width": 1280, "height": 900},
-                    device_scale_factor=2,
-                    color_scheme=scheme,
-                )
-                page = ctx.new_page()
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
-                page.wait_for_function("document.querySelectorAll('canvas').length >= 3")
-                page.wait_for_timeout(800)
-                page.screenshot(
-                    path=str(out / f"dashboard-{scheme}.png"),
-                    clip={"x": 0, "y": 0, "width": 1280, "height": 900},
-                )
-                ctx.close()
-            browser.close()
-    finally:
-        httpd.shutdown()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH"))
+        for scheme in ("light", "dark"):
+            page = browser.new_page(viewport=SIZE, device_scale_factor=2, color_scheme=scheme)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/trades/")
+            page.wait_for_selector("#chart canvas")
+            page.wait_for_timeout(1000)
+            file = ROOT / "results" / "figures" / f"trades-{scheme}.png"
+            page.screenshot(path=file)
+            page.close()
+            # 256 colours are plenty for a chart and make the file less than half as big.
+            Image.open(file).convert("RGB").quantize(256, dither=Image.Dither.NONE).save(file)
+        browser.close()
+    server.shutdown()
     if errors:
         print("page errors:", *errors, sep="\n")
-        return 1
-    return 0
+    return int(bool(errors))
 
 
 if __name__ == "__main__":

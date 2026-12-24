@@ -17,31 +17,33 @@
   <link rel="canonical" href="https://kiameidanchi.com/trades/">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="touch.png">
-  <link rel="stylesheet" href="style.css">
-  <script src="vendor/lightweight-charts-5.4.0.js" defer></script>
-  <script src="app.js" defer></script>
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="src/early.js"></script>
+  <style>/* style.css */</style>
+  <script src="src/main.js" defer></script>
 </head>
 <body>
-  <h1 class="vh">Trades · live market forecasts</h1>
   <div class="app">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="kiameidanchi.com home"><span class="mark" aria-hidden="true"></span>kiameidanchi<span class="slash">/trades</span></a>
-      <button type="button" class="symbol-btn" id="symbol-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sheet">
+      <a class="brand" href="/" title="Home"><span class="mark" aria-hidden="true"></span>kiameidanchi<span class="slash">/trades</span></a>
+      <button type="button" class="symbol-btn" id="symbol-btn" aria-label="SPY, choose another stock" aria-expanded="false" aria-controls="sheet">
         <span id="symbol-name">SPY</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
-      <div class="group" role="group" aria-label="Timeframe">
-        <button type="button" class="tb" data-tf="D" aria-pressed="true" title="Daily candles">1D</button>
-        <button type="button" class="tb" data-tf="W" aria-pressed="false" title="Weekly candles">1W</button>
-        <button type="button" class="tb" data-tf="M" aria-pressed="false" title="Monthly candles">1M</button>
+      <div class="sheet" id="sheet" role="group" aria-label="Choose a stock" hidden>{{sheet}}</div>
+      <div class="group frames" role="group" aria-label="Timeframe">
+        <button type="button" class="tb" data-frame="D" aria-pressed="true" title="Daily candles">1D</button>
+        <button type="button" class="tb" data-frame="W" aria-pressed="false" title="Weekly candles">1W</button>
+        <button type="button" class="tb" data-frame="M" aria-pressed="false" title="Monthly candles">1M</button>
       </div>
       <div class="seg" role="group" aria-label="View">
         <button type="button" data-view="market" aria-pressed="false">Market</button>
         <button type="button" data-view="forecast" aria-pressed="true">Forecast</button>
         <button type="button" data-view="board" aria-pressed="false">Leaderboard</button>
+        <button type="button" data-view="record" aria-pressed="false">Track record</button>
       </div>
       <span class="spacer"></span>
       <nav class="site" aria-label="kiameidanchi.com"><a class="tb" href="/">Home</a><a class="tb" href="/work/">Work</a><a class="tb" href="/trades/" aria-current="page">Trades</a></nav>
-      <span class="pill" id="live-pill" title="Status of the live record"><i></i><span>Backtest</span></span>
+      <span class="pill{{pill.on}}" id="live-pill" title="{{pill.title}}"><i></i><span>{{pill.text}}</span></span>
       <a class="tb icon gh" href="https://github.com/kiameidanchi/alpha-ledger" aria-label="Source code on GitHub" title="Source code on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
       <button type="button" class="tb icon" id="theme-btn" aria-label="Switch between light and dark theme" title="Theme">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>
@@ -49,24 +51,26 @@
     </header>
 
     <main class="main">
+      <h1 class="vh">Trades · live market forecasts</h1>
       <section class="stage" aria-label="Chart">
         <div class="chart-area" id="chart-area">
-          <div class="legend" id="legend" aria-live="polite"></div>
+          <div class="legend" id="legend" aria-live="polite">{{legend}}</div>
           <div class="layers" id="layers" role="group" aria-label="Forecast layers">
             <button type="button" class="chip" data-layer="ghost" aria-pressed="true"><i class="sw ghost"></i>Ghost candles</button>
             <button type="button" class="chip" data-layer="cone" aria-pressed="true"><i class="sw cone"></i>5-day cone</button>
             <button type="button" class="chip" data-layer="conf" aria-pressed="true"><i class="sw conf"></i>Confidence</button>
           </div>
-          <div id="chart" class="chart"></div>
+          <div id="chart" class="chart"><noscript>The chart needs JavaScript. The forecasts next to it don't.</noscript></div>
           <div class="note" id="tf-note" hidden>Forecasts are made one trading day at a time. Switch to 1D to see them.</div>
         </div>
-        <div class="board" id="board" hidden></div>
+        <div class="board" id="board" hidden>{{board}}</div>
+        <div class="board" id="record" hidden></div>
       </section>
 
       <aside class="side" aria-label="Forecast details and watchlist">
-        <div class="cards" id="cards"></div>
-        <div class="wl-head"><span>Symbol</span><span>Last</span><span>Chg</span><span title="Probability of closing higher next session">Up</span><span title="Probability of beating SPY next session">Beat</span></div>
-        <ul class="watchlist" id="watchlist" role="listbox" aria-label="Watchlist"></ul>
+        <div class="cards" id="cards">{{cards}}</div>
+        <div class="wl-head"><span>Symbol</span><span title="Change on the last day">Chg</span><span title="Predicted move next session, one standard deviation">Range</span><span title="Probability of closing higher next session">Up</span><span title="Probability of beating SPY next session">Beat</span></div>
+        <ul class="watchlist" id="watchlist" aria-label="Watchlist">{{watchlist}}</ul>
       </aside>
     </main>
 
@@ -82,17 +86,15 @@
       </div>
       <span class="spacer"></span>
       <a class="tb how" href="#h-stats">How it works</a>
-      <span class="status" id="status">Loading</span>
+      <span class="status" id="status" role="status">{{status}}</span>
     </footer>
   </div>
-
-  <div class="sheet" id="sheet" role="listbox" aria-label="Choose a symbol" hidden></div>
 
   <section class="stats" aria-labelledby="h-stats">
     <div class="wrap">
       <h2 id="h-stats">How good are the forecasts?</h2>
       <p class="sub">The volatility result comes from the full walk-forward backtest. The four cards under it are scored on the last 252 trading days for all 21 stocks, against what actually happened. Nothing here is fitted to look good: it's the same record the models are judged by.</p>
-      <div class="stat-grid" id="stat-grid"></div>
+      <div class="stat-grid" id="stat-grid">{{stats}}</div>
     </div>
   </section>
 
@@ -100,9 +102,10 @@
     <div class="wrap two">
       <div>
         <h2 id="h-explain">Reading the chart</h2>
-        <p><b>Ghost candles</b> are the forecast for each session, made after the previous close. A ghost opens at that close. Its body leans by the expected move: a confident call has a long body, a coin flip has almost none. Its wicks are the predicted one-standard-deviation range. The faint candles behind are what actually happened.</p>
+        <p><b>Ghost candles</b> are the forecast for each session, made after the previous close. A ghost opens at that close. Its body leans by the expected move: a confident call has a long body, a coin flip has almost none. Its wicks are the predicted one-standard-deviation range. The faint candles behind are what actually happened. The scale starts at the last close, so +1% means one percent above it. In Market view it starts at the left edge.</p>
         <p><b>The cone</b> fans out from the last close over the next five sessions. The inner band is ±1 standard deviation (the price should finish inside it about two days in three), and the outer band is ±2.</p>
         <p><b>The leaderboard</b> ranks the 20 stocks by the probability that each beats the S&amp;P 500 tomorrow, and shows how yesterday's ranking actually turned out.</p>
+        <p><b>The track record</b> has a paper portfolio that follows the forecasts, and every model that was tried, including the ones that failed.</p>
       </div>
       <div>
         <h2>Why it's built like this</h2>
@@ -113,8 +116,9 @@
     </div>
     <div class="wrap">
       <nav class="site-foot" aria-label="kiameidanchi.com pages"><a href="/">Home</a><a href="/work/">Work</a><a href="/trades/" aria-current="page">Trades</a><a href="https://github.com/kiameidanchi/alpha-ledger">Source on GitHub</a></nav>
-      <p class="fine">Research only. Not financial advice, and not an offer to buy or sell anything. Prices are daily and split-adjusted, delayed by one session. Charts by <a href="https://www.tradingview.com/">TradingView</a> Lightweight Charts™, Copyright © 2025 TradingView, Inc.</p>
+      <p class="fine">Research only. Not financial advice, and not an offer to buy or sell anything. Everything is shown as percentage moves, not prices, from daily split-adjusted data that is one session old. Charts by <a href="https://www.tradingview.com/">TradingView</a> Lightweight Charts™, Copyright © 2025 TradingView, Inc.</p>
     </div>
   </section>
+  <script type="application/json" id="data">{{data}}</script>
 </body>
 </html>

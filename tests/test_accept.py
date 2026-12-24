@@ -65,7 +65,7 @@ def test_past_rows_cannot_be_touched(repo, trick):
         ".github/workflows/daily.yml",
         "src/alpha_ledger/cli.py",
         "ledger/model_versions.json",
-        "site/app.js",
+        "trades/worker.js",
         "site/index.html",
         "scripts/accept.py",
         "models/live/x/manifest.json",
@@ -87,11 +87,15 @@ def test_the_report_changes_only_generated_things(repo):
     (new / "ledger/predictions.csv").unlink()
     put(new, "README.md", README.replace("old", "new"))
     put(new, "site/data/live/stocks/BRK-B.json", '{"a": 1}')
-    put(new, "results/figures/dashboard-dark.png", PNG)
+    put(new, "site/trades-data/record.json", "{}")
+    put(new, "site/trades-data/recent/BRK-B.json", "{}")
+    put(new, "results/figures/vol-by-version-dark.png", PNG)
     assert accept("report", new, root) == [
         "README.md",
-        "results/figures/dashboard-dark.png",
+        "results/figures/vol-by-version-dark.png",
         "site/data/live/stocks/BRK-B.json",
+        "site/trades-data/recent/BRK-B.json",
+        "site/trades-data/record.json",
     ]
     assert "new" in (root / "README.md").read_text()
 

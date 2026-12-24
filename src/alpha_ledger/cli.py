@@ -257,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data", default="auto")
     p.set_defaults(func=_cmd_train_deep)
 
-    p = sub.add_parser("trades-build", help="build the kiameidanchi.com/trades site")
+    p = sub.add_parser("trades-build", help="write the data files for kiameidanchi.com/trades")
     p.add_argument("--data", default="cache", help="'cache', 'download', 'auto' or a snapshot")
     p.set_defaults(func=_cmd_trades_build)
 

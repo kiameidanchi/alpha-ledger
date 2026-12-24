@@ -50,6 +50,22 @@ jobs:
         run: uv pip install "torch==2.16.0" onnx onnxscript --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - run: uv run pytest tests/test_deep.py -m torch -v
 
+  page:
+    # kiameidanchi.com/trades: builds the page and uses it in a real browser.
+    if: "!contains(github.event.head_commit.message, '[ledger]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: trades
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
   readme:
     # Runs the commands under "Quickstart" in the README, exactly as printed there.
     if: "!contains(github.event.head_commit.message, '[ledger]')"
