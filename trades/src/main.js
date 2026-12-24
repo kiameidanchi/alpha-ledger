@@ -45,6 +45,8 @@ async function load(symbol, years) {
 let turn = 0, drawn = []; // the stock and the timeframe that are on the screen, while the next one loads
 const say = (text) => { if (text) $("status").textContent = text; else $("status").innerHTML = view.status(liveState(index)); };
 const isForecast = () => state.view === "forecast" && state.frame === "D";
+// Drawing years of prices takes a weak phone a moment, so the button shows that it was pressed first.
+const shown = () => new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); setTimeout(done, 100); });
 
 async function render({ keep = false, moved = 0 } = {}) {
   const mine = ++turn, { symbol } = state;
@@ -58,6 +60,8 @@ async function render({ keep = false, moved = 0 } = {}) {
   all("#watchlist button").forEach((b) => b.setAttribute("aria-current", b.dataset.sym === symbol));
   $("tf-note").hidden = !(state.view === "forecast" && state.frame !== "D");
   $("layers").hidden = !isForecast();
+  if (chart) await shown();
+  if (mine !== turn) return;
   let s;
   const slow = setTimeout(() => mine === turn && say(`Loading ${symbol}`), 400);
   try { s = await load(symbol, needsHistory(state.range)); }
@@ -163,7 +167,7 @@ function wire() {
   });
   all("[data-range]").forEach((b) => b.addEventListener("click", () => {
     state.range = b.dataset.range; press("range"); save();
-    if (needsHistory(state.range) && !stocks[state.symbol]?.complete) render(); else chart?.range(state.range);
+    if (needsHistory(state.range) && !stocks[state.symbol]?.complete) render(); else shown().then(() => chart?.range(state.range));
   }));
   all("[data-layer]").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.layer;

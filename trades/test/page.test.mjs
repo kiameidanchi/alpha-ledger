@@ -212,6 +212,19 @@ describe("every view at every size", () => {
   }
 });
 
+test("a button shows that it was pressed before the chart starts to work", async () => {
+  const page = await open({ width: 360, height: 740 });
+  await page.evaluate(() => { window.work = []; new PerformanceObserver((l) => window.work.push(...l.getEntries().map((e) => e.processingEnd - e.processingStart))).observe({ type: "event", durationThreshold: 16 }); });
+  await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  for (const button of ['[data-range="ALL"]', '[data-frame="W"]', '[data-frame="D"]', '[data-view="board"]', '[data-view="forecast"]']) {
+    await page.tap(button);
+    await page.waitForTimeout(700);
+    const longest = await page.evaluate(() => Math.max(0, ...window.work.splice(0)));
+    assert.ok(longest < 35, `${button} kept the phone busy for ${longest.toFixed(0)} ms before anything could change`);
+  }
+  await page.context().close();
+});
+
 describe("the track record", () => {
   test("has its own address", async () => {
     const page = await open({ path: "/trades/#record" });
