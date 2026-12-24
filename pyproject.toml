@@ -7,7 +7,7 @@ name = "alpha-ledger"
 version = "0.1.0"
 description = "A live, public, time-stamped test of whether machine learning can predict US stocks."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 license = { text = "MIT" }
 authors = [{ name = "kiameidanchi" }]
 dependencies = [
