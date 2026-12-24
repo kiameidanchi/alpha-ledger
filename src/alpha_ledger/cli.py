@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from pathlib import Path
 
 
 def _cmd_download(args: argparse.Namespace) -> None:
@@ -28,7 +27,7 @@ def _cmd_snapshot(args: argparse.Namespace) -> None:
 def _cmd_sample(args: argparse.Namespace) -> None:
     from alpha_ledger.data.download import build_sample
 
-    print(build_sample(Path(args.source)))
+    print(build_sample())
 
 
 def _cmd_backtest(args: argparse.Namespace) -> None:
@@ -209,8 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--label", default=None, help="snapshot name, default today's UTC date")
     p.set_defaults(func=_cmd_snapshot)
 
-    p = sub.add_parser("sample", help="rebuild the small offline test sample")
-    p.add_argument("--source", required=True, help="snapshot or cache folder to cut from")
+    p = sub.add_parser("sample", help="rebuild the small offline sample with invented prices")
     p.set_defaults(func=_cmd_sample)
 
     p = sub.add_parser("backtest", help="run the full walk-forward backtest")

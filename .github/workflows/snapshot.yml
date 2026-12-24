@@ -35,12 +35,9 @@ jobs:
           LABEL="${LABEL:-$(date -u +%Y-%m-%d)}"
           [[ "$LABEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$ ]] || { echo "::error::letters, digits, dots and dashes only"; exit 1; }
           uv run alpha-ledger snapshot --label "$LABEL"
-          uv run alpha-ledger sample --source "data/snapshots/$LABEL"
           echo "label=$LABEL" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: snapshot-${{ steps.freeze.outputs.label }}
-          path: |
-            data/snapshots/${{ steps.freeze.outputs.label }}
-            data/sample
+          path: data/snapshots/${{ steps.freeze.outputs.label }}
           retention-days: 30

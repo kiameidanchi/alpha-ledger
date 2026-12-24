@@ -1,4 +1,4 @@
-"""Download everything into the local cache, and build the offline sample."""
+"""Download everything into the local cache, and write the offline sample."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import pandas as pd
 from alpha_ledger.calendar import latest_closed_session
 from alpha_ledger.config import Config, load_config
 from alpha_ledger.data import macro, prices, store, treasury
+from alpha_ledger.data.invented import invented_prices
 
 log = logging.getLogger(__name__)
 
@@ -67,17 +68,12 @@ def fetch_macro(
     return obs[obs["series"].isin(series)]
 
 
-def build_sample(source_dir: Path, cfg: Config | None = None) -> Path:
-    """Write the small committed sample (a few tickers, three years)."""
+def build_sample(cfg: Config | None = None) -> Path:
+    """Write the small committed sample: a few symbols, three years, invented prices.
+
+    The Treasury yields next to them (macro.parquet) are real and public.
+    """
     cfg = cfg or load_config()
-    dc = cfg["data"]
-    px = store.read_table("prices", source_dir)
-    mac = store.read_table("macro", source_dir)
-    keep = set(dc["sample_tickers"]) | set(dc["market_series"].values())
-    lo, hi = pd.Timestamp(dc["sample_start"]), pd.Timestamp(dc["sample_end"])
-    px = px[px["ticker"].isin(keep) & px["date"].between(lo, hi)]
-    mac = mac[mac["obs_date"].between(lo - pd.Timedelta(days=30), hi)]
-    out = cfg.path(dc["sample_dir"])
-    store.write_table(px.reset_index(drop=True), "prices", out)
-    store.write_table(mac.reset_index(drop=True), "macro", out)
+    out = cfg.path(cfg["data"]["sample_dir"])
+    store.write_table(invented_prices(cfg), "prices", out)
     return out

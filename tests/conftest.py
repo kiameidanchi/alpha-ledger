@@ -1,5 +1,4 @@
-"""Shared fixtures. Tests use a synthetic market so they run offline and fast;
-the committed real-data sample (data/sample) is used where it exists."""
+"""Shared fixtures. Tests use a synthetic market so they run offline and fast."""
 
 from __future__ import annotations
 

@@ -1,11 +1,16 @@
 import json
+import subprocess
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from alpha_ledger.calendar import sessions
+from alpha_ledger.config import load_config
 from alpha_ledger.data import macro, prices, store
+from alpha_ledger.data.invented import invented_prices
 from alpha_ledger.data.yahoo_json import chart_result_to_frame, corporate_actions
+from alpha_ledger.report.run_backtest import fingerprint
 
 
 def test_fred_parse_skips_missing_dots():
@@ -120,3 +125,34 @@ def test_treasury_csv_parse():
     assert v[("DGS10", pd.Timestamp("2024-07-03"))] == 4.36
     assert v[("DGS3MO", pd.Timestamp("2024-07-05"))] == 5.46
     assert set(df["series"]) == {"DGS10", "DGS2", "DGS3MO"}
+
+
+def test_the_bundled_sample_is_invented():
+    """The repository passes on none of Yahoo's prices: the sample is what the code makes up."""
+    cfg = load_config()
+    folder = cfg.path(cfg["data"]["sample_dir"])
+    px = pd.read_parquet(folder / "prices.parquet")
+    assert set(px["source"]) == {"invented"}
+    made = invented_prices(cfg)
+    pd.testing.assert_frame_equal(px, made, check_dtype=False)
+    assert (px["high"] >= px[["open", "close"]].max(axis=1)).all()
+    assert (px["low"] <= px[["open", "close"]].min(axis=1)).all() and (px["low"] > 0).all()
+    assert (
+        px.groupby("ticker")["date"].nunique().eq(len(sessions("2021-01-04", "2023-12-29"))).all()
+    )
+    tracked = subprocess.run(
+        ["git", "ls-files", "*.parquet"], cwd=cfg.root, capture_output=True, text=True, check=True
+    ).stdout.split()
+    allowed = {"data/sample/prices.parquet", "data/sample/macro.parquet"}
+    assert set(tracked) <= allowed | {"results/backtest/ensemble_predictions.parquet"}, tracked
+
+
+def test_a_rerun_only_resumes_on_the_same_data_and_settings(synth_prices, synth_macro):
+    cfg = load_config()
+    same = fingerprint(synth_prices, synth_macro, cfg)
+    assert fingerprint(synth_prices.copy(), synth_macro.copy(), cfg) == same
+    revised = synth_prices.copy()
+    revised.loc[len(revised) // 2, "close"] *= 1.0001  # one price the vendor corrected
+    assert fingerprint(revised, synth_macro, cfg) != same
+    assert fingerprint(synth_prices, synth_macro.iloc[:-1], cfg) != same
+    assert fingerprint(synth_prices, synth_macro, cfg.using("validation", embargo_days=6)) != same

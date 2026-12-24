@@ -11,6 +11,7 @@ Outputs (git-ignored, large):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import subprocess
@@ -35,6 +36,14 @@ def _git_sha(root: Path) -> str:
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
+
+
+def fingerprint(prices: pd.DataFrame, macro: pd.DataFrame, cfg: Config) -> str:
+    """Changes with the data and the settings, so a rerun never resumes from folds of another run."""
+    digest = hashlib.sha256(json.dumps(cfg.raw, sort_keys=True, default=str).encode())
+    for table in (prices, macro):
+        digest.update(pd.util.hash_pandas_object(table, index=False).to_numpy().tobytes())
+    return digest.hexdigest()[:12]
 
 
 def run(
@@ -64,9 +73,9 @@ def run(
         )
     if max_folds:
         folds = folds[:max_folds]
-    ckpt = cfg.path("artifacts/backtest/checkpoints") / label.replace(":", "-")
-    if tasks is not None:
-        ckpt = ckpt.with_name(ckpt.name + "-" + "-".join(sorted(tasks)))
+    ckpt = cfg.path("artifacts/backtest/checkpoints") / "-".join(
+        [label.replace(":", "-"), *sorted(tasks or []), fingerprint(prices, macro, cfg)]
+    )
     preds, regime = B.run_base_models(panel, models, cfg, folds, checkpoint=ckpt)
     if tasks is not None:
         art0 = cfg.path("artifacts/backtest")

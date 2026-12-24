@@ -116,7 +116,7 @@ uv sync --extra dev
 uv run alpha-ledger backtest --data sample --max-folds 2
 ```
 
-The third command runs a two-fold smoke test on the bundled sample. `uv run pytest` runs the test suite. `cd trades && npm ci && npm run build` builds the page into `build/trades-site`.
+The third command runs a two-fold smoke test on a small sample with invented prices. `uv run pytest` runs the test suite. `cd trades && npm ci && npm run build` builds the page into `build/trades-site`.
 
 ## Methodology
 

@@ -3,7 +3,7 @@
   //   npm run build && npx wrangler dev       to try both at http://localhost:8787/trades/
   // kiameidanchi.com runs them as two, because Cloudflare's upload form only takes finished
   // files: the page on /trades*, and worker.js on /trades/live/*.
-  "name": "alpha-ledger-trades",
+  "name": "kiameidanchi-trades",
   "main": "worker.js",
   "compatibility_date": "2026-12-18",
   "assets": {

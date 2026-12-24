@@ -6,7 +6,7 @@ Layout (all git-ignored except the sample):
     data/cache/macro.parquet           latest FRED observations
     data/snapshots/<YYYY-MM-DD>/       frozen copy used by a backtest
         prices.parquet  macro.parquet  manifest.json
-    data/sample/                       small committed slice for offline tests
+    data/sample/                       small committed sample with invented prices
 
 A snapshot's manifest records the sha256 of every file, so a backtest result
 can name exactly which data it saw.
