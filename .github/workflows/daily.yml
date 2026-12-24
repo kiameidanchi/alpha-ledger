@@ -1,14 +1,18 @@
 name: Daily ledger
 
 # After every US session: score the last predictions, predict the next session,
-# and commit the new ledger rows before the next open. The commit timestamp is
-# the proof that each prediction was made before the outcome was known.
-# Predictions are committed first; news, charts and the /trades data follow,
-# so nothing slow can ever delay the proof.
+# and commit the new ledger rows before the next open. The commit time and an
+# outside time stamp (Sigstore) prove that each prediction was made before the
+# outcome was known. Predictions are saved first; news, charts and the /trades
+# data follow, so nothing slow can ever delay the proof.
 #
 # GitHub starts scheduled jobs late, sometimes by hours, and the price vendor
 # sometimes publishes late too. So the job tries through the night until the
 # next open and does nothing once the forecast is in the ledger.
+#
+# The jobs that install packages and run the models can only read this
+# repository. Two small jobs save the results, install nothing, and accept
+# only what scripts/accept.py allows.
 on:
   schedule:
     - cron: "35 21,23 * * 1-5"      # 16:35 and 18:35 New York in winter, an hour later in summer
@@ -20,26 +24,29 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  actions: write   # to start the Dashboard workflow after committing
+permissions: {}
 
 concurrency:
   group: daily-ledger
   cancel-in-progress: false
 
+env:
+  BRANCH: ${{ github.ref_name }}
+
 jobs:
-  ledger:
+  forecast:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      GH_TOKEN: ${{ github.token }}
-      HF_HOME: ~/.cache/huggingface
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      made: ${{ steps.session.outputs.made }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 50
-      - uses: astral-sh/setup-uv@v6
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - name: Install
@@ -49,13 +56,15 @@ jobs:
         # True while the next session has no forecast and hasn't opened. A manual
         # run always goes ahead: the job never writes the same row twice.
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || uv run alpha-ledger forecast-due; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || uv run alpha-ledger forecast-due; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Fetch the live model bundle
         if: steps.due.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           DIR=$(ls -d models/live/*/ | sort | tail -1)
           TAG=$(uv run python -c "import json;print(json.load(open('${DIR}manifest.json'))['release_tag'])")
@@ -68,61 +77,174 @@ jobs:
         # and the run fails, so GitHub sends an email. The next run tries again.
         run: |
           uv run alpha-ledger daily --skip-news --no-publish
-          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "made=true" >> "$GITHUB_OUTPUT"
       - name: Check the ledger is intact and append-only
-        if: steps.session.outputs.run == 'true'
+        if: steps.session.outputs.made == 'true'
         run: |
           uv run alpha-ledger verify-ledger
           uv run pytest tests/test_ledger.py -k "committed or versions or append or editing" -q
-      - name: Commit predictions
-        if: steps.session.outputs.run == 'true'
+      - name: Hand over the ledger
+        if: steps.session.outputs.made == 'true'
         run: |
+          mkdir -p handover/ledger
+          cp ledger/{predictions,shadow_predictions,scores,shadow_scores,regime}.csv handover/ledger/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.session.outputs.made == 'true'
+        with:
+          name: ledger
+          path: handover
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.session.outputs.made == 'true'
+        with:
+          name: prices
+          path: data/cache
+          retention-days: 1
+
+  save-forecast:
+    needs: forecast
+    if: needs.forecast.outputs.made == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write       # to sign the time stamp
+      attestations: write   # to store it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 50
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ledger
+          path: ${{ runner.temp }}/new
+      - name: Accept only new rows
+        id: accept
+        run: |
+          python3 scripts/accept.py ledger "$RUNNER_TEMP/new"
+          if ! git diff --quiet -- ledger/predictions.csv ledger/shadow_predictions.csv; then
+            echo "as_of=$(tail -n 1 ledger/predictions.csv | cut -d, -f2)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Files to time-stamp
+        if: steps.accept.outputs.as_of
+        # A rehearsal on another branch stamps the licence instead, so that
+        # only real forecasts ever get a stamp.
+        run: |
+          if [ "$BRANCH" = main ]; then sha256sum ledger/predictions.csv ledger/shadow_predictions.csv
+          else sha256sum LICENSE; fi > "$RUNNER_TEMP/stamp.txt"
+      - name: Outside time stamp
+        id: stamp
+        if: steps.accept.outputs.as_of
+        continue-on-error: true   # never a reason to lose a forecast
+        timeout-minutes: 3
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/stamp.txt
+      - name: Commit the forecast
+        env:
+          AS_OF: ${{ steps.accept.outputs.as_of }}
+          PROOF: ${{ steps.stamp.outputs.bundle-path }}
+        run: |
+          if [ -n "$AS_OF" ] && [ -f "$PROOF" ]; then
+            mkdir -p ledger/proofs && cp "$PROOF" "ledger/proofs/$AS_OF.json"
+          fi
           git config user.name "Kia"
           git config user.email "294920730+kiameidanchi@users.noreply.github.com"
           git add ledger
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          AS_OF=$(tail -n 1 ledger/predictions.csv | cut -d, -f2)
-          git commit -m "[ledger] predictions for the session after ${AS_OF}"
-          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
+          if [ -n "$AS_OF" ]; then WHAT="predictions for the session after $AS_OF"; else WHAT="scores"; fi
+          git commit -q -m "[ledger] $WHAT"
+          for i in 1 2 3; do git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0; sleep 10; done
+          echo "::error::the forecast was made but could not be saved" && exit 1
 
-      # Everything below is presentation. A failure here never loses a prediction.
+  # Everything below is presentation. A failure here never loses a prediction.
+  report:
+    needs: save-forecast
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}   # with the forecast that was just saved
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --frozen --extra dev --python 3.11
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prices
+          path: data/cache
       - name: News model cache
-        if: steps.session.outputs.run == 'true' && inputs.skip_news != true
-        uses: actions/cache@v4
+        if: inputs.skip_news != true
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/huggingface
-          key: finbert-v1
+          key: finbert-v2
       - name: News sentiment (live only)
-        if: steps.session.outputs.run == 'true' && inputs.skip_news != true
+        if: inputs.skip_news != true
         continue-on-error: true
         timeout-minutes: 8
         run: |
-          uv pip install "torch==2.16.0" "transformers>=4.44,<5" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
-          uv run alpha-ledger news
+          uv pip install "torch==2.16.0" "transformers==5.27.1" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          uv run --no-sync alpha-ledger news
       - name: README, charts and dashboard data
-        if: steps.session.outputs.run == 'true'
-        run: uv run alpha-ledger publish --data cache
+        run: uv run --no-sync alpha-ledger publish --data cache
       - name: Dashboard screenshot for the README
-        if: steps.session.outputs.run == 'true'
         continue-on-error: true
         run: |
-          uv run playwright install --with-deps chromium
-          uv run python scripts/screenshot.py
+          uv run --no-sync playwright install --with-deps chromium
+          uv run --no-sync python scripts/screenshot.py
       - name: Refresh the /trades data
-        if: steps.session.outputs.run == 'true'
         continue-on-error: true
-        run: uv run alpha-ledger trades-build --data cache
-      - name: Commit scores and dashboard
-        if: steps.session.outputs.run == 'true'
+        run: uv run --no-sync alpha-ledger trades-build --data cache
+      - name: Hand over what changed
         run: |
-          uv run alpha-ledger verify-ledger
-          git add ledger site/data site/trades-data README.md results/figures
+          mkdir handover
+          { git diff --name-only -z -- README.md ledger/news_sentiment.csv results/figures site/data site/trades-data
+            git ls-files -z --others --exclude-standard -- results/figures site/data site/trades-data
+          } | xargs -0 -r cp --parents -t handover
+          find handover -type f | wc -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: handover
+          retention-days: 1
+
+  save-report:
+    needs: report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write   # to start the Dashboard workflow after committing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 50
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: report
+          path: ${{ runner.temp }}/new
+      - name: Accept only charts, data and the generated parts of the README
+        run: python3 scripts/accept.py report "$RUNNER_TEMP/new"
+      - name: Commit scores and dashboard
+        run: |
+          git config user.name "Kia"
+          git config user.email "294920730+kiameidanchi@users.noreply.github.com"
+          git add README.md ledger/news_sentiment.csv results/figures site/data site/trades-data
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -m "[ledger] scores, news and dashboard update"
-          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
+          git commit -q -m "[ledger] scores, news and dashboard update"
+          for i in 1 2 3; do git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0; sleep 10; done
+          echo "::error::could not save the report" && exit 1
       # Commits pushed with the job's own token don't start other workflows,
       # so the dashboard deploy is started explicitly.
       - name: Publish the dashboard
-        if: steps.session.outputs.run == 'true'
-        continue-on-error: true
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --ref main
