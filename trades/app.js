@@ -124,7 +124,7 @@
               ctx.stroke();
               ctx.setLineDash([]);
               const last = pts[pts.length - 1];
-              ctx.font = `500 10.5px ${css("--font")}`;
+              ctx.font = `500 12px ${css("--font")}`;
               ctx.textBaseline = "middle";
               // Labels sit right of the cone, or inside its end when the pane is too narrow.
               const room = scope.mediaSize.width - last.x > 30;
@@ -164,6 +164,7 @@
     if (state.chart) state.chart.remove();
     state.chart = LC().createChart($("chart"), chartOptions());
     state.chart.subscribeCrosshairMove(updateLegend);
+    state.chart.timeScale().subscribeVisibleLogicalRangeChange(() => { if (state.label) state.label(); });
   }
 
   async function renderChart(keepRange) {
@@ -173,6 +174,7 @@
     const prevRange = keepRange ? chart.timeScale().getVisibleLogicalRange() : null;
     for (const s of Object.values(state.series)) chart.removeSeries(s);
     state.series = {};
+    state.label = null;
     const forecast = state.view === "forecast" && state.tf === "D";
     $("tf-note").hidden = !(state.view === "forecast" && state.tf !== "D");
     $("layers").hidden = !forecast;
@@ -210,7 +212,13 @@
           return item;
         }));
         if (d.next) {
-          LC().createSeriesMarkers(ghost, [{ time: d.next.t, position: d.next.p >= 0.5 ? "aboveBar" : "belowBar", color: d.next.p >= 0.5 ? gu : gd, shape: d.next.p >= 0.5 ? "arrowUp" : "arrowDown", text: `Next ${(100 * d.next.p).toFixed(0)}%` }]);
+          const up = d.next.p >= 0.5;
+          const marker = LC().createSeriesMarkers(ghost, []);
+          // The label needs room between the next session and the cone's own labels.
+          state.label = () => {
+            const room = chart.timeScale().options().barSpacing * (state.layers.cone ? 4 : 9) > 64;
+            marker.setMarkers([{ time: d.next.t, position: up ? "aboveBar" : "belowBar", color: up ? gu : gd, shape: up ? "arrowUp" : "arrowDown", text: room ? `Next ${(100 * d.next.p).toFixed(0)}%` : "" }]);
+          };
         }
         state.series.ghost = ghost;
       }
@@ -248,6 +256,7 @@
     }
     if (prevRange) chart.timeScale().setVisibleLogicalRange(prevRange);
     else applyRange();
+    if (state.label) state.label();
     updateLegend({});
   }
 
@@ -301,6 +310,11 @@
     return i >= 0 ? { rank: i + 1, of: rows.length } : null;
   }
 
+  // A forecast is current until its session has closed (21:00 UTC at the latest) and the
+  // next night's jobs have had time to replace it. After that nothing here is "live".
+  const isStale = (sec) => Date.now() / 1000 > sec + 21 * 3600 + 15 * 3600;
+  const dayName = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
   function yearsOf(bt) {
     return Math.floor((Date.parse(bt.end) - Date.parse(bt.start)) / (365.25 * 864e5));
   }
@@ -318,7 +332,7 @@
       const r = rankOf(state.symbol);
       const bt = state.index.backtest && state.index.backtest.var1;
       // The volatility forecast is the part that works, so it leads.
-      html += `<div class="card"><h3><span>Expected move · ${esc(day)}</span><span>${n.source === "live" ? "live" : "backtest"}</span></h3>` +
+      html += `<div class="card"><h3><span>Expected move · ${esc(day)}</span><span>${isStale(n.t) ? "past" : n.source === "live" ? "live" : "backtest"}</span></h3>` +
         `<div class="big"><span class="num">±${(100 * n.sigma).toFixed(2)}%</span><small>one standard deviation</small></div>` +
         `<div class="range-bar" aria-hidden="true"><span class="r2"></span><span class="r1"></span><span class="mid"></span></div>` +
         `<div class="range-labels num"><span>${fmt(n.base * Math.exp(-2 * n.sigma))}</span><span>${fmt(lo1)}</span><span>${fmt(n.base)}</span><span>${fmt(hi1)}</span><span>${fmt(n.base * Math.exp(2 * n.sigma))}</span></div>` +
@@ -467,14 +481,19 @@
     const ix = state.index;
     // "Live since" only once the first live session has closed; before that it's "Live from".
     const started = ix.live_scored_days != null ? ix.live_scored_days > 0 : !!ix.first_live && ix.first_live <= ix.last_session;
-    if (ix.live_days > 0) {
+    const next = ix.tickers.map((r) => r.next && r.next.date).filter(Boolean).sort().pop();
+    const stale = !next || isStale(Date.parse(`${next}T00:00:00Z`) / 1000);
+    if (stale) {
+      $("live-pill").querySelector("span").textContent = `Not updated since ${dayName(ix.last_session)}`;
+      $("live-pill").title = "The newest forecasts couldn't be loaded, so these are old ones";
+    } else if (ix.live_days > 0) {
       const pill = $("live-pill");
-      const day = ix.first_live ? new Date(`${ix.first_live}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+      const day = ix.first_live ? dayName(ix.first_live) : "";
       pill.classList.toggle("live", started);
       pill.querySelector("span").textContent = day ? `Live ${started ? "since" : "from"} ${day}` : "Live";
       pill.title = started ? "Forecasts published before each session since this date" : "The first live forecast is published and waiting for that session to close";
     }
-    $("status").textContent = `Data to ${ix.last_session}${ix.first_live ? ` · live ${started ? "since" : "from"} ${ix.first_live}` : ""}`;
+    $("status").textContent = `Data to ${ix.last_session}${stale ? " · not updated since" : ix.first_live ? ` · live ${started ? "since" : "from"} ${ix.first_live}` : ""}`;
     renderWatchlist();
     renderStats();
     wire();
