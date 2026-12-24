@@ -67,33 +67,6 @@ data:
   http_timeout: 30
   retries: 3
 
-news:
-  source: gdelt
-  model: ProsusAI/finbert
-  max_headlines_per_ticker: 50
-  query_names:
-    SPY: "\"S&P 500\""
-    AAPL: "Apple"
-    MSFT: "Microsoft"
-    NVDA: "Nvidia"
-    AMZN: "Amazon"
-    GOOGL: "Alphabet OR Google"
-    META: "\"Meta Platforms\""
-    TSLA: "Tesla"
-    BRK-B: "\"Berkshire Hathaway\""
-    JPM: "JPMorgan"
-    V: "\"Visa Inc\""
-    UNH: "UnitedHealth"
-    XOM: "ExxonMobil"
-    JNJ: "\"Johnson & Johnson\""
-    PG: "\"Procter & Gamble\""
-    MA: "Mastercard"
-    HD: "\"Home Depot\""
-    COST: "Costco"
-    AVGO: "Broadcom"
-    LLY: "\"Eli Lilly\""
-    NFLX: "Netflix"
-
 features:
   return_windows: [1, 2, 5, 10, 21, 63, 126, 252]
   vol_windows: [5, 21, 63]

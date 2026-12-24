@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "alpha-ledger"
 version = "0.1.0"
-description = "A live, public, unfakeable test of whether machine learning can predict US stocks."
+description = "A live, public, time-stamped test of whether machine learning can predict US stocks."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -32,8 +32,6 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.6", "pre-commit>=3.8", "mypy>=1.11", "playwright>=1.47"]
 # Deep learning training (GPU machine). Install torch from the PyTorch index, see docs/gpu-training.md.
 deep = ["torch>=2.7", "onnx>=1.16", "onnxscript>=0.1"]
-# News sentiment (live only). FinBERT runs on CPU.
-news = ["transformers>=4.44", "torch>=2.7"]
 
 [project.scripts]
 alpha-ledger = "alpha_ledger.cli:main"

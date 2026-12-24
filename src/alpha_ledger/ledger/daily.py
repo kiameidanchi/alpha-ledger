@@ -244,7 +244,6 @@ def run_daily(
     cfg: Config | None = None,
     now: datetime | None = None,
     source: str = "download",
-    skip_news: bool = False,
     publish_outputs: bool = True,
 ) -> dict:
     cfg = cfg or load_config()
@@ -267,34 +266,10 @@ def run_daily(
     n_scored = score_pending(panel, cfg, now, official=official)
     score_pending(panel, cfg, now, shadow=True, official=official)
     n_pred = predict_and_append(panel, cfg, as_of, now)
-    n_news = 0
-    if not skip_news:
-        n_news = collect_news(cfg, as_of, now)
     if publish_outputs:
         from alpha_ledger.report.live_report import publish
 
         publish(cfg, prices)
-    out = {"as_of": str(as_of.date()), "scored": n_scored, "predicted": n_pred, "news": n_news}
+    out = {"as_of": str(as_of.date()), "scored": n_scored, "predicted": n_pred}
     log.info("daily run: %s", out)
     return out
-
-
-def collect_news(cfg: Config, as_of: pd.Timestamp, now: datetime) -> int:
-    try:
-        from alpha_ledger.data.news import NEWS_COLUMNS, FinBert, collect_daily
-    except ImportError:
-        return 0
-    path = cfg.path("ledger/news_sentiment.csv")
-    existing = pd.DataFrame(store.read(path))
-    day = as_of.strftime("%Y-%m-%d")
-    if not existing.empty and (existing["as_of_date"] == day).any():
-        return 0
-    try:
-        model = FinBert(cfg["news"]["model"])
-        df = collect_daily(
-            as_of, cfg["news"]["query_names"], model, now, cfg["news"]["max_headlines_per_ticker"]
-        )
-    except Exception as e:  # news is optional; never let it block the ledger
-        log.warning("news collection skipped: %s", e)
-        return 0
-    return store.append(path, df.to_dict("records"), NEWS_COLUMNS)

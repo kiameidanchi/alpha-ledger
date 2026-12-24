@@ -26,7 +26,7 @@ from alpha_ledger.ledger import store  # noqa: E402  (needs nothing but the stan
 FORECASTS = "predictions|shadow_predictions|scores|shadow_scores|regime"
 ALLOWED = {
     "ledger": rf"ledger/({FORECASTS})\.csv",
-    "report": r"README\.md|ledger/news_sentiment\.csv|results/figures/[\w-]+\.png|site/(data|trades-data)/([\w.-]+/)*[\w.-]+\.json",
+    "report": r"README\.md|results/figures/[\w-]+\.png|site/(data|trades-data)/([\w.-]+/)*[\w.-]+\.json",
     "models": r"models/live/[\w.-]+/manifest\.json",
 }
 MAX_BYTES = 20_000_000

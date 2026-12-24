@@ -126,23 +126,11 @@ def _cmd_daily(args: argparse.Namespace) -> None:
     from alpha_ledger.ledger.daily import MissingDataError, run_daily
 
     try:
-        out = run_daily(
-            source=args.data, skip_news=args.skip_news, publish_outputs=not args.no_publish
-        )
+        out = run_daily(source=args.data, publish_outputs=not args.no_publish)
     except MissingDataError as e:
         print(e)
         raise SystemExit(75) from None  # "temporary failure": the workflow tries again later
     print(out)
-
-
-def _cmd_news(args: argparse.Namespace) -> None:
-    from datetime import UTC, datetime
-
-    from alpha_ledger.config import load_config
-    from alpha_ledger.ledger.daily import collect_news, latest_closed_session
-
-    now = datetime.now(UTC)
-    print(collect_news(load_config(), latest_closed_session(now), now), "news rows")
 
 
 def _cmd_publish(args: argparse.Namespace) -> None:
@@ -254,12 +242,8 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("daily", help="score, predict, publish (the scheduled job)")
     p.add_argument("--data", default="download")
-    p.add_argument("--skip-news", action="store_true")
     p.add_argument("--no-publish", action="store_true", help="skip README and dashboard updates")
     p.set_defaults(func=_cmd_daily)
-
-    p = sub.add_parser("news", help="collect today's headline sentiment (live only)")
-    p.set_defaults(func=_cmd_news)
 
     p = sub.add_parser("publish", help="rebuild README scoreboard, charts and dashboard data")
     p.add_argument("--data", default="auto")

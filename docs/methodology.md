@@ -37,7 +37,6 @@ rankings under the true, unobservable variance (Patton, 2011).
   the fallback).
 * **Calendar:** `exchange_calendars` (XNYS), so holidays and half days are
   exact.
-* **News:** GDELT headlines scored by FinBERT, collected live only (see below).
 
 Every downloaded table is frozen into a dated snapshot with SHA-256 hashes;
 backtest results name the snapshot they used.
@@ -72,14 +71,14 @@ turn a two-day move into a one-day one. Three rules deal with it:
   through the night until the next open. A session that still ends up without a
   forecast is listed in the README, because it can't be filled in later.
 
-### News sentiment is live-only
+### Why there is no news input
 
-GDELT's free DOC API returns article lists for roughly the last three months
-only. A feature that exists for three months cannot be tested over a 2012+
-walk-forward without either back-filling it (dishonest) or shrinking the test
-to a few weeks (meaningless). So headlines are collected and scored every day
-from launch, logged append-only, and kept out of every model until there is
-enough history to test the feature with the same rules as everything else.
+GDELT's free headline archive goes back about three months. That can't be
+tested over a 2012+ walk-forward without either back-filling it (dishonest) or
+shrinking the test to a few weeks (meaningless). Headlines were collected live
+for three sessions in December 2026, but the server refused most requests and
+54 of the 63 rows came back empty, so the step was removed. The rows are still
+in ledger/news_sentiment.csv. No model ever used them.
 
 ## Features
 
@@ -136,7 +135,7 @@ yearly; refits in between reuse the chosen settings.
 | Baselines | always up; each stock's historical up-rate; 21-day momentum (calibrated) | yesterday's variance; EWMA (λ = 0.94) |
 | Volatility models | | GARCH(1,1), GJR-GARCH, EGARCH (Student t, per stock); HAR-RV (per stock OLS) |
 | Classic ML | L2 logistic regression; LightGBM | ridge on log variance; LightGBM on log variance |
-| Deep learning | LSTM, TCN, transformer (trained on a GPU, run via ONNX) | same networks, variance head |
+| Deep learning, not trained yet | LSTM, TCN, transformer (trained on a GPU, run via ONNX) | same networks, variance head |
 | Ensemble | logistic stack on base log-odds + regime | ridge stack on log forecasts |
 
 Volatility baselines and GARCH get a single scale factor fitted on each
