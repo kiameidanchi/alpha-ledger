@@ -8,7 +8,7 @@
 <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-0072B2"></a>
 <img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-0072B2">
 <!-- LEDGER-BADGE:START -->
-<img alt="Last ledger update: 2026-12-21" src="https://img.shields.io/badge/last%20ledger%20update-2026--12--21-0072B2">
+<img alt="Last ledger update: 2026-12-23" src="https://img.shields.io/badge/last%20ledger%20update-2026--12--23-0072B2">
 <!-- LEDGER-BADGE:END -->
 
 <br>
@@ -30,14 +30,16 @@ A third question, **which stock beats the market tomorrow**, sits in between. As
 **See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks. The [research dashboard](https://kiameidanchi.github.io/alpha-ledger/) has the scoreboard, every model version and the simulated portfolio.
 
 <!-- SCOREBOARD:START -->
-*Live record: 1 trading days, scored after the close of 2026-12-21.*
+*Live record: 2 trading days scored. Newest forecast: made after the close of 2026-12-23.*
+
+*No forecast was published before the open on: 2026-12-23.*
 
 | Target | Model | Live days | Live | Reference, same days | Backtest |
 |:--|:--|--:|--:|--:|--:|
-| Next-day direction, accuracy | Ensemble (shadow) | 1 | 76.2% | 76.2% (Momentum) | 52.8% |
-| Next-day volatility, QLIKE | Ensemble | 1 | 0.275 | 0.330 (GARCH(1,1)) | 0.397 |
+| Next-day direction, accuracy | Ensemble (shadow) | 2 | 71.4% | 71.4% (Momentum) | 52.8% |
+| Next-day volatility, QLIKE | Ensemble | 2 | 0.261 | 0.345 (GARCH(1,1)) | 0.397 |
 | 5-day volatility, QLIKE | Ensemble | 0 | pending | pending (GARCH(1,1)) | 0.288 |
-| Beats the market (v2), accuracy | Ensemble (shadow) | 1 | 50.0% | 50.0% (Coin flip) | 50.5% |
+| Beats the market (v2), accuracy | Ensemble (shadow) | 2 | 67.5% | 32.5% (Coin flip) | 50.5% |
 
 Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its calls are still logged before the open, in a separate ledger, but it doesn't count as live.
 
@@ -46,29 +48,29 @@ Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its ca
 
 | Target | Model | Since | Days | Live | Reference, same days | Backtest |
 |:--|:--|:--|--:|--:|--:|--:|
-| Next-day direction | Always up v1 | 2026-12-21 | 1 | 76.2% | 76.2% | 52.9% |
-| Next-day direction | Historical up-rate v1 | 2026-12-21 | 1 | 76.2% | 76.2% | 52.5% |
-| Next-day direction | Momentum v1 | 2026-12-21 | 1 | 76.2% | 76.2% | 52.9% |
-| Next-day volatility | EGARCH v1 | 2026-12-21 | 1 | 0.311 | 0.330 | 0.509 |
-| Next-day volatility | Ensemble v1 | 2026-12-21 | 1 | 0.275 | 0.330 | 0.397 |
-| Next-day volatility | EWMA v1 | 2026-12-21 | 1 | 0.305 | 0.330 | 0.557 |
-| Next-day volatility | GARCH(1,1) v1 | 2026-12-21 | 1 | 0.330 | 0.330 | 0.520 |
-| Next-day volatility | LightGBM v1 | 2026-12-21 | 1 | 0.244 | 0.330 | 0.397 |
-| Next-day volatility | Ridge v1 | 2026-12-21 | 1 | 0.318 | 0.330 | 0.430 |
-| Next-day volatility | Yesterday's vol v1 | 2026-12-21 | 1 | 0.436 | 0.330 | 0.763 |
+| Next-day direction | Always up v1 | 2026-12-21 | 2 | 71.4% | 71.4% | 52.9% |
+| Next-day direction | Historical up-rate v1 | 2026-12-21 | 2 | 71.4% | 71.4% | 52.5% |
+| Next-day direction | Momentum v1 | 2026-12-21 | 2 | 71.4% | 71.4% | 52.9% |
+| Next-day volatility | EGARCH v1 | 2026-12-21 | 2 | 0.335 | 0.345 | 0.509 |
+| Next-day volatility | Ensemble v1 | 2026-12-21 | 2 | 0.261 | 0.345 | 0.397 |
+| Next-day volatility | EWMA v1 | 2026-12-21 | 2 | 0.334 | 0.345 | 0.557 |
+| Next-day volatility | GARCH(1,1) v1 | 2026-12-21 | 2 | 0.345 | 0.345 | 0.520 |
+| Next-day volatility | LightGBM v1 | 2026-12-21 | 2 | 0.246 | 0.345 | 0.397 |
+| Next-day volatility | Ridge v1 | 2026-12-21 | 2 | 0.282 | 0.345 | 0.430 |
+| Next-day volatility | Yesterday's vol v1 | 2026-12-21 | 2 | 0.420 | 0.345 | 0.763 |
 | 5-day volatility | Ensemble v1 | 2026-12-21 | 0 | pending | pending | 0.288 |
 | 5-day volatility | EWMA v1 | 2026-12-21 | 0 | pending | pending | 0.399 |
 | 5-day volatility | GARCH(1,1) v1 | 2026-12-21 | 0 | pending | pending | 0.358 |
 | 5-day volatility | LightGBM v1 | 2026-12-21 | 0 | pending | pending | 0.292 |
 | 5-day volatility | Ridge v1 | 2026-12-21 | 0 | pending | pending | 0.305 |
 | 5-day volatility | Yesterday's vol v1 | 2026-12-21 | 0 | pending | pending | 0.775 |
-| Beats the market (v2) | Coin flip v1 | 2026-12-21 | 1 | 50.0% | 50.0% | 49.8% |
-| Beats the market (v2) | Historical up-rate v1 | 2026-12-21 | 1 | 50.0% | 50.0% | 50.7% |
-| Beats the market (v2) | Momentum v1 | 2026-12-21 | 1 | 65.0% | 50.0% | 49.7% |
+| Beats the market (v2) | Coin flip v1 | 2026-12-21 | 2 | 32.5% | 32.5% | 49.8% |
+| Beats the market (v2) | Historical up-rate v1 | 2026-12-21 | 2 | 42.5% | 32.5% | 50.7% |
+| Beats the market (v2) | Momentum v1 | 2026-12-21 | 2 | 55.0% | 32.5% | 49.7% |
 
 </details>
 
-**Simulated portfolio, live:** starts trading after the first live session.
+**Simulated portfolio, live:** 1.1% against SPY's 0.2% since the first live trade.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="results/figures/live-by-version-dark.png"><img alt="Direction accuracy by model version, backtest then live" src="results/figures/live-by-version-light.png" width="100%"></picture>
 
