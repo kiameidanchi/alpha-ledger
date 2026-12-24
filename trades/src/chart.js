@@ -24,13 +24,15 @@ class Cone {
   attached({ chart, series }) { Object.assign(this, { chart, series }); }
   detached() { this.chart = null; }
   updateAllViews() {}
-  paneViews() { return [{ zOrder: () => "bottom", renderer: () => ({ draw: (target) => this.draw(target) }) }]; }
-  draw(target) {
+  // The fan lies under the candles. Its labels lie on top, so the grid doesn't cross them out.
+  paneViews() { return ["bottom", "top"].map((z) => ({ zOrder: () => z, renderer: () => ({ draw: (target) => this.draw(target, z === "top") }) })); }
+  draw(target, labels) {
     if (!this.chart) return;
     const scale = this.chart.timeScale(), y = (v) => this.series.priceToCoordinate(v);
     const pts = this.points.map((p) => ({ x: scale.timeToCoordinate(p.time), mid: y(0), u1: y(p.up1), l1: y(p.low1), u2: y(p.up2), l2: y(p.low2) }));
     if (pts.some((p) => p.x === null || p.u2 === null || p.l2 === null)) return;
     target.useMediaCoordinateSpace(({ context: c, mediaSize }) => {
+      if (labels) return this.label(c, last(pts), mediaSize.width);
       const band = (up, low, strength) => {
         c.beginPath();
         pts.forEach((p) => c.lineTo(p.x, p[up]));
@@ -48,16 +50,18 @@ class Cone {
       pts.forEach((p) => c.lineTo(p.x, p.mid));
       c.stroke();
       c.setLineDash([]);
-      // The labels sit right of the cone, or inside its end when there is no room.
-      const end = last(pts), room = mediaSize.width - end.x > 30, x = room ? end.x + 6 : end.x - 4;
-      c.font = `500 12px ${color("--font")}`;
-      c.textBaseline = "middle";
-      c.textAlign = room ? "left" : "right";
-      for (const [text, at, strength] of [["+1σ", end.u1, 0.95], ["−1σ", end.l1, 0.95], ["+2σ", end.u2, 0.6], ["−2σ", end.l2, 0.6]]) {
-        c.fillStyle = alpha(this.tint, strength);
-        c.fillText(text, x, at);
-      }
     });
+  }
+  // They sit right of the cone, or inside its end when there is no room.
+  label(c, end, width) {
+    const room = width - end.x > 30, x = room ? end.x + 6 : end.x - 4;
+    c.font = `500 12px ${color("--font")}`;
+    c.textBaseline = "middle";
+    c.textAlign = room ? "left" : "right";
+    for (const [text, at, strength] of [["+1σ", end.u1, 0.95], ["−1σ", end.l1, 0.95], ["+2σ", end.u2, 0.6], ["−2σ", end.l2, 0.6]]) {
+      c.fillStyle = alpha(this.tint, strength);
+      c.fillText(text, x, at);
+    }
   }
 }
 
