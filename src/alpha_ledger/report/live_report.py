@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from alpha_ledger.calendar import sessions
+from alpha_ledger.calendar import next_session, sessions
 from alpha_ledger.config import Config, load_config
 from alpha_ledger.ledger import store
 from alpha_ledger.models.base import PROB_TASKS
@@ -71,7 +71,8 @@ def live_scoreboard(scores: pd.DataFrame) -> pd.DataFrame:
             "task": task,
             "model": model,
             "version": version,
-            "since": g["as_of"].min(),
+            # the first session that was predicted, not the close the forecast was made after
+            "since": str(next_session(pd.Timestamp(g["as_of"].min())).date()),
             "days": g["as_of"].nunique(),
             "loss": g["loss"].mean(),
             "ref_loss": both["loss_ref"].mean() if len(both) else np.nan,

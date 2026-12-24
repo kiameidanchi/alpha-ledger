@@ -20,6 +20,7 @@
   const pct = (x, d = 1) => (x == null || !isFinite(x) ? "n/a" : `${(100 * x).toFixed(d)}%`);
   const num = (x, d = 3) => (x == null || !isFinite(x) ? "n/a" : Number(x).toFixed(d));
   const nice = (m) => NICE[m] || m;
+  const plural = (n) => `${n} day${n === 1 ? "" : "s"}`;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   async function getJSON(path) {
@@ -73,7 +74,7 @@
         `Sharpe ${num(pf.stats.sharpe, 2)}`, `SPY ${num(pf.spy_stats.sharpe, 2)}. Max drawdown ${pct(pf.stats.max_drawdown, 0)} vs ${pct(pf.spy_stats.max_drawdown, 0)}.`));
     }
     const days = board?.rows?.length ? Math.max(...board.rows.map((r) => r.days || 0)) : 0;
-    cards.push(card("", "live record", `${days} days`, days ? `Scored since ${board.rows[0].since}.` : "The live record starts with the first session after launch."));
+    cards.push(card("", "live record", plural(days), days ? `Scored since ${board.rows[0].since}.` : "The live record starts with the first session after launch."));
     $("headline-cards").innerHTML = cards.join("");
     $("stamp-asof").textContent = board?.as_of || "not started";
     $("stamp-days").textContent = String(days);
@@ -121,7 +122,7 @@
     const scored = d.actual_up.map((a, i) => (a == null || d.p_up[i] == null ? null : ((d.p_up[i] > 0.5) === (a === 1) ? 1 : 0))).filter((x) => x != null);
     const acc = scored.length ? scored.reduce((s, x) => s + x, 0) / scored.length : null;
     const upRate = d.actual_up.filter((a) => a != null);
-    $("dir-summary").textContent = acc == null ? "" : `hit rate ${pct(acc)} over ${scored.length} days (up days ${pct(upRate.reduce((s, x) => s + x, 0) / upRate.length)})`;
+    $("dir-summary").textContent = acc == null ? "" : `hit rate ${pct(acc)} over ${plural(scored.length)} (up days ${pct(upRate.reduce((s, x) => s + x, 0) / upRate.length)})`;
     draw("chart-dir", {
       type: "line",
       data: {
