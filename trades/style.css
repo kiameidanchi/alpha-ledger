@@ -111,11 +111,11 @@ a.tb.how { margin-right: 10px; }
 .chart { position: absolute; inset: 0; }
 
 .legend { position: absolute; top: 10px; left: 14px; z-index: 3; pointer-events: none; font-size: 12.5px; line-height: 1.7; max-width: calc(100% - 120px); text-shadow: 0 0 6px var(--bg); }
-.legend .sym { font-size: 16px; font-weight: 600; margin-right: 8px; letter-spacing: -0.01em; }
-.legend .k { color: var(--muted); margin: 0 3px 0 9px; }
+.legend .sym { font-size: 16px; font-weight: 600; margin-right: 5px; letter-spacing: -0.01em; }
+.legend .k { color: var(--muted); margin-left: 6px; }
 .legend .row2 { font-size: 12px; color: var(--muted); }
 .legend .pair { white-space: nowrap; }
-.legend .pair .k { margin-left: 5px; }
+.legend .pair .k { margin-left: 3px; }
 .up { color: var(--up); } .down { color: var(--down); }
 .g-up { color: var(--g-up); } .g-down { color: var(--g-down); }
 
@@ -159,6 +159,12 @@ a.tb.how { margin-right: 10px; }
 .watchlist li button:hover { background: var(--hover); }
 .watchlist li button[aria-current="true"] { background: var(--hover); box-shadow: inset 2px 0 0 var(--accent); }
 .watchlist .sym { font-weight: 600; }
+/* On a low window the cards leave no room for the list, so the whole column scrolls instead of the list alone. */
+@media (max-height: 860px) {
+  .side { overflow-y: auto; }
+  .wl-head { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+  .watchlist { flex: none; overflow: visible; }
+}
 
 /* ---------- leaderboard */
 .board { position: absolute; inset: 0; overflow: auto; padding: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-content: start; }
@@ -267,9 +273,9 @@ body[data-mode="board"] :is(.frames, .ranges), body[data-mode="record"] :is(.fra
   .layers .chip { flex: 0 0 auto; }
   .legend { top: 50px; left: 8px; font-size: 12px; line-height: 1.55; max-width: calc(100% - 84px); padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 80%, transparent); text-shadow: none; }
   .legend .vd { display: none; }
-  .legend .sym { margin-right: 4px; }
-  .legend .k { margin: 0 2px 0 6px; }
-  .legend .pair .k { margin-left: 1px; }
+  .legend .sym { margin-right: 1px; }
+  .legend .k { margin-left: 3px; }
+  .legend .pair .k { margin-left: 0; }
   .explain .two { grid-template-columns: 1fr; gap: 0; }
   .pill, .status .more { display: none; }
   /* Two rows on phones: the stock and timeframe, then the three views. The page links sit in the footer. */

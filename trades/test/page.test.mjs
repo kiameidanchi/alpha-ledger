@@ -212,6 +212,24 @@ describe("every view at every size", () => {
   }
 });
 
+// The cards alone fill the column of a low laptop window. The list used to be squeezed into a few pixels under them.
+test("on low windows every stock in the list can be reached and picked", async () => {
+  for (const height of [600, 650, 750, 850, 950]) {
+    const page = await open({ width: 1366, height });
+    await drawn(page);
+    const last = page.locator("#watchlist [data-sym]").last();
+    await last.scrollIntoViewIfNeeded();
+    const room = await page.evaluate(() => {
+      const list = document.getElementById("watchlist").getBoundingClientRect(), side = document.querySelector(".side").getBoundingClientRect();
+      return Math.min(list.bottom, side.bottom) - Math.max(list.top, side.top);
+    });
+    assert.ok(room > 200, `${height}: only ${Math.round(room)} pixels of the list to look at`);
+    await last.click();
+    await page.waitForFunction((name) => document.querySelector("#legend .sym").textContent === name, await last.getAttribute("data-sym"));
+    await close(page);
+  }
+});
+
 test("a button shows that it was pressed before the chart starts to work", async () => {
   const page = await open({ width: 360, height: 740 });
   await page.evaluate(() => { window.work = []; new PerformanceObserver((l) => window.work.push(...l.getEntries().map((e) => e.processingEnd - e.processingStart))).observe({ type: "event", durationThreshold: 16 }); });

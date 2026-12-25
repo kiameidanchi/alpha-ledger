@@ -12,6 +12,7 @@ export function move(x, digits = 2) {
 }
 export const plusMinus = (x, digits = 2) => (known(x) ? `±${(100 * x).toFixed(digits)}%` : dash);
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const signed = (x) => x.toFixed(3).replace("-", "−");
 const upDown = (x) => (x >= 0 ? "up" : "down");
 const lean = (p) => (p >= 0.5 ? "g-up" : "g-down");
 const inUTC = (value, options) => new Date(value).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
@@ -80,7 +81,7 @@ export function board(index) {
       `<table class="lb"><thead><tr><th>#</th><th>Stock</th><th>Predicted</th><th>Actual</th><th>Beat</th></tr></thead><tbody>` +
       last.rows.map((r, i) => row(r, i, `<td class="num">${pct(r.rel)}</td><td class="num ${upDown(r.ret)}">${move(r.ret)}</td><td>${beat(r.beat)}</td>`)).join("") +
       `</tbody></table><div class="foot"><span>Top 5 <b class="num">${move(last.top5)}</b></span><span>Bottom 5 <b class="num">${move(last.bottom5)}</b></span><span>SPY <b class="num">${move(last.spy)}</b></span>` +
-      `<span title="Average daily rank correlation between the predicted ranking and actual returns over the last year. Zero means no skill.">Rank skill, 1 year <b class="num">${known(skill) ? skill.toFixed(3) : dash}</b> IC</span></div></div>`;
+      `<span title="Average daily rank correlation between the predicted ranking and actual returns over the last year. Zero means no skill.">Rank skill, 1 year <b class="num">${known(skill) ? signed(skill) : dash}</b> IC</span></div></div>`;
   }
   return html || `<div class="panel"><header><h2>No ranking yet</h2><p>The ranking model's first forecasts appear after its backtest.</p></header></div>`;
 }
@@ -92,7 +93,7 @@ export function stats(index) {
     ["Range calibration, ±1σ", pct(index.coverage_1s), gauge(index.coverage_1s, 0.683, "Closes that landed inside the predicted ±1σ range. A calibrated forecast sits near the 68% mark.")],
     ["Range calibration, ±2σ", pct(index.coverage_2s), gauge(index.coverage_2s, 0.954, "Inside ±2σ, against a 95% mark. Falling short means fat tails: big surprises come more often than a bell curve says.")],
     ["Direction calls right", pct(index.hit_rate), gauge(index.hit_rate, 0.5, "Up or down, next session. The mark is a coin flip. Always guessing \"up\" scores about 53% over the long run.")],
-    ["Rank skill (IC)", known(skill) ? skill.toFixed(3) : dash, `<div class="t alone">Average daily rank correlation between the leaderboard and what happened next. 0 means no skill. Stock-ranking signals that funds pay for are often around 0.02 to 0.05.</div>`],
+    ["Rank skill (IC)", known(skill) ? signed(skill) : dash, `<div class="t alone">Average daily rank correlation between the leaderboard and what happened next. 0 means no skill. Stock-ranking signals that funds pay for are often around 0.02 to 0.05.</div>`],
   ];
   const young = scored < 150 ? ` The live record has ${scored} scored day${scored === 1 ? "" : "s"} so far. It needs about 150 before it means anything.` : "";
   const lead = bt?.var1 ? `<div class="stat lead"><div><div class="k">Next-day volatility vs GARCH</div><div class="v num">${move(bt.var1.vs_garch, 0)}</div></div>` +
@@ -150,12 +151,13 @@ export function paperKeys(curve, i) {
 export function legend(symbol, frame, bar, g) {
   if (!bar) return "";
   const cls = upDown(bar.close - bar.before), from = (x) => move(x / bar.before - 1);
-  let html = `<div><span class="sym">${esc(symbol)}</span><span class="k">${{ D: "1D", W: "1W", M: "1M" }[frame]}</span>` +
-    [["O", bar.open], ["H", bar.high], ["L", bar.low], ["C", bar.close]].map(([k, x]) => ` <span class="pair"><span class="k">${k}</span><span class="${cls} num">${from(x)}</span></span>`).join("") + `</div>`;
+  // The spaces between the parts are for screen readers, which would read "SPY1D" without them.
+  let html = `<div><span class="sym">${esc(symbol)}</span> <span class="k">${{ D: "1D", W: "1W", M: "1M" }[frame]}</span>` +
+    [["O", bar.open], ["H", bar.high], ["L", bar.low], ["C", bar.close]].map(([k, x]) => ` <span class="pair"><span class="k">${k}</span> <span class="${cls} num">${from(x)}</span></span>`).join("") + `</div>`;
   if (g) {
     const verdict = g.next ? "next session" : `${g.hit ? "direction right" : "direction wrong"} · ${g.in1 ? "inside 1σ" : g.in2 ? "outside 1σ" : "outside 2σ"}`;
-    html += `<div class="row2"><span class="${lean(g.p)}">Forecast ${g.p >= 0.5 ? "▲" : "▼"} ${pct(g.p)} up</span><span class="k">range</span><span class="num">${plusMinus(g.s)}</span>` +
-      (known(g.rel) ? `<span class="k">beats SPY</span><span class="num">${pct(g.rel, 0)}</span>` : "") + `<span class="vd"><span class="k">·</span>${g.live ? "live" : "backtest"} · ${verdict}</span></div>`;
+    html += `<div class="row2"><span class="${lean(g.p)}">Forecast ${g.p >= 0.5 ? "▲" : "▼"} ${pct(g.p)} up</span> <span class="k">range</span> <span class="num">${plusMinus(g.s)}</span> ` +
+      (known(g.rel) ? `<span class="k">beats SPY</span> <span class="num">${pct(g.rel, 0)}</span> ` : "") + `<span class="vd"><span class="k">·</span> ${g.live ? "live" : "backtest"} · ${verdict}</span></div>`;
   }
   return html;
 }
