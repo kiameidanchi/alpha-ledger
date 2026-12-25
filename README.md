@@ -23,11 +23,11 @@
 
 ## The headline
 
-Over 13 years of walk-forward testing, no model predicted the **direction** of the next day better than simple baselines: the best, a stacked ensemble, called 52.8% of days correctly, against 52.9% for always saying "up" (Diebold-Mariano p = 0.62). **Volatility** is different: the ensemble's next-day forecasts have 24% lower error than GARCH(1,1), the standard model (DM t = −9.4). Against a tougher rival, a three-input regression called log-HAR, the error is still 15% lower (DM t = −10.1). The live record below tests the same claims on days that hadn't happened when the predictions were made.
+Over 13 years of walk-forward testing, no model predicted the **direction** of the next day better than simple baselines: the best, a stacked ensemble, called 52.8% of days correctly, against 52.9% for always saying "up" (Diebold-Mariano p = 0.62). **Volatility** is different: the ensemble's next-day forecasts have 24% lower error than GARCH(1,1), the standard model (DM t = −9.4). Against a tougher rival, a three-input regression called log-HAR, the error is still 15% lower (DM t = −10.1), and the gain holds in both halves of the test. The live record below tests the same claims on days that hadn't happened when the predictions were made.
 
-A third question, **which stock beats the market tomorrow**, sits in between. As calibrated probabilities the forecasts are no better than a coin flip (log-loss ratio 0.9998, p = 0.21), so they stay in the shadow ledger. As a *ranking* they carry a small, steady signal: a daily rank correlation (IC) of 0.023 with t = 5.3, worth 14.6% a year before costs for a top-five minus bottom-five book. It wouldn't pay: the gain is gone once a trade costs 0.03%, and the simulations here assume 0.10%. Part of it is survivorship, since a model that only knows each stock's past up-rate already reaches an IC of 0.016. The live ledger will say how much is left.
+A third question, **which stock beats the market tomorrow**, sits in between. As calibrated probabilities the forecasts are no better than a coin flip (log-loss ratio 0.9998, p = 0.21), so they stay in the shadow ledger. As a *ranking* they once carried a small signal, but it has faded. The daily rank correlation (IC) was 0.037 in the first half of the test, up to February 2020 (t = 6.4), and 0.009 in the second (t = 1.4), too little to tell from luck. Averaged over all 13 years it is 0.023, worth 14.6% a year before costs for a top-five minus bottom-five book. It wouldn't pay: the gain is gone once a trade costs 0.03%, and the simulations here assume 0.10%. Part of it is survivorship, since a model that only knows each stock's past up-rate already reaches an IC of 0.016. The live ledger will say whether anything is left.
 
-**How long until the live record means anything?** Longer than a few good weeks. If the volatility edge is as large live as in the backtest, it has an even chance of showing after about 150 trading days (seven months), and four chances in five after about 310. The ranking needs around two years for an even chance.
+**How long until the live record means anything?** Longer than a few good weeks. If the volatility edge is as large live as in the backtest, it has an even chance of showing after about 150 trading days (seven months), and four chances in five after about 310. The ranking would need around two years at its 13-year average, and more than thirteen at its strength since 2020.
 
 **See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks. The [Track record](https://kiameidanchi.com/trades/#record) tab has the simulated portfolio and every model tried, including the ones that failed.
 
@@ -102,7 +102,7 @@ Every weekday after the US close, a GitHub Actions job downloads fresh data, sco
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="results/figures/vol-by-version-dark.png"><img alt="Volatility forecast error relative to GARCH(1,1) by model, twelve-month rolling; the machine-learning models stay below one throughout" src="results/figures/vol-by-version-light.png" width="100%"></picture>
 
-Machine-learning volatility forecasts beat GARCH(1,1) in every period of the backtest, not just on average.
+Machine-learning volatility forecasts beat GARCH(1,1) in every year of the backtest, not just on average.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="results/figures/backtest-portfolio-dark.png"><img alt="Simulated $10,000 portfolio against buying and holding SPY, 2013 to 2026; the portfolio ends lower than SPY" src="results/figures/backtest-portfolio-light.png" width="100%"></picture>
 
@@ -153,7 +153,7 @@ The ensemble is trained only on out-of-sample predictions. The deep-learning mod
 
 <br>
 
-Direction and beats-SPY are scored with accuracy, balanced accuracy, log loss, Brier score and AUC, and beats-SPY also with the daily Spearman rank correlation (IC) and a top-five minus bottom-five spread. Volatility is scored with QLIKE and RMSE, against a range-based variance proxy (squared overnight gap plus Garman-Klass). Log-HAR regresses log variance on its last day, week and month; `uv run alpha-ledger stress` repeats that comparison, the trading costs and the waiting times. Significance comes from Diebold-Mariano tests on daily average losses with Newey-West errors. Averaging across stocks first matters, because 21 stocks on the same day are far from independent. The simulated portfolio's Sharpe ratio is deflated for the number of variants tried (deflated Sharpe 0.55, so no evidence of skill).
+Direction and beats-SPY are scored with accuracy, balanced accuracy, log loss, Brier score and AUC, and beats-SPY also with the daily Spearman rank correlation (IC) and a top-five minus bottom-five spread. Volatility is scored with QLIKE and RMSE, against a range-based variance proxy (squared overnight gap plus Garman-Klass). Log-HAR regresses log variance on its last day, week and month; `uv run alpha-ledger stress` repeats that comparison, the trading costs, the waiting times and the two halves. Significance comes from Diebold-Mariano tests on daily average losses with Newey-West errors. Averaging across stocks first matters, because 21 stocks on the same day are far from independent. The simulated portfolio's Sharpe ratio is deflated for the number of variants tried (deflated Sharpe 0.55, so no evidence of skill).
 
 | Backtest, Apr 2013 to Dec 2026 | Score | Baseline | DM p |
 |:--|--:|--:|--:|
@@ -164,6 +164,7 @@ Direction and beats-SPY are scored with accuracy, balanced accuracy, log loss, B
 | | | 0.319 (log-HAR) | < 0.001 |
 | Beats-SPY log loss, ensemble | 0.69302 | 0.69315 (coin flip) | 0.21 |
 | Beats-SPY rank IC, ensemble | 0.023 | 0.016 (historical up-rate) | t = 5.3 |
+| The same since February 2020 | 0.009 | | t = 1.4 |
 | Portfolio Sharpe, after costs | 0.58 | 0.84 (SPY) | |
 
 </details>
