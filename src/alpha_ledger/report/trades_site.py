@@ -216,25 +216,13 @@ def split(payload: dict, first_recent: pd.Timestamp) -> tuple[dict, dict]:
     return cut(payload, 0, at, usual), cut(payload, at, n, usual)
 
 
-def live_status(preds: pd.DataFrame, last_session: pd.Timestamp) -> dict:
-    """How far the live record has got.
-
-    ``live_days`` counts sessions with a live forecast, including one published
-    for a session that hasn't happened yet. ``live_scored_days`` counts only the
-    sessions that have closed, so the page can say "Live from" before the first
-    one and "Live since" after it.
-    """
+def live_status(preds: pd.DataFrame) -> dict:
+    """How many sessions had a live forecast, including one that is still to come, and the first of them."""
     as_of = pd.to_datetime(preds.loc[preds["source"] == "live", "as_of"]).drop_duplicates()
     if as_of.empty:
-        return {"live_days": 0, "live_scored_days": 0, "first_live": None}
-    # A forecast made after the close of as_of is for the next session, which
-    # has closed once as_of is before the last session in the price data.
-    return {
-        "live_days": len(as_of),
-        "live_scored_days": int((as_of < pd.Timestamp(last_session)).sum()),
-        # The first session that had a live forecast published before it opened.
-        "first_live": str(cal.next_session(as_of.min()).date()),
-    }
+        return {"live_days": 0, "first_live": None}
+    # A forecast made after the close of as_of is for the session after it.
+    return {"live_days": len(as_of), "first_live": str(cal.next_session(as_of.min()).date())}
 
 
 def backtest_headline(path: Path) -> dict | None:
@@ -338,7 +326,7 @@ def summary(
     return {
         "updated_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "last_session": str(last_session.date()),
-        **live_status(preds, last_session),
+        **live_status(preds),
         "coverage_1s": _r(np.mean(cov1)) if cov1 else None,
         "coverage_2s": _r(np.mean(cov2)) if cov2 else None,
         "hit_rate": _r(np.mean(hits)) if hits else None,
@@ -460,6 +448,10 @@ def build(
         history, recent = split(p, first_recent)
         dump(out_dir / "history" / f"{t}.json", history)
         dump(out_dir / "recent" / f"{t}.json", recent)
-    dump(out_dir / "record.json", track_record(cfg, prices))
+    record = track_record(cfg, prices)
+    # The page says how long the live record is in two places, and both use this count. A day
+    # is scored once Yahoo has its official close, which can be a day after the session.
+    meta["live_scored_days"] = max((m["days"] for m in record["models"]), default=0)
+    dump(out_dir / "record.json", record)
     dump(out_dir / "index.json", meta)
     return out_dir

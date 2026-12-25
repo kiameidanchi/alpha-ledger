@@ -157,6 +157,9 @@ def test_build_writes_no_prices(tmp_path):
     ]
     index = json.loads((tmp_path / "index.json").read_text())
     assert set(index["tickers"][0]) == {"ticker", "chg", "next", "hit_252", "in1_252"}
+    # Both places that say how long the live record is use the number of officially scored days.
+    record = json.loads((tmp_path / "record.json").read_text())
+    assert index["live_scored_days"] == max(m["days"] for m in record["models"]) > 0
 
 
 def test_the_committed_files_hold_no_prices():

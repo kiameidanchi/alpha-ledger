@@ -180,7 +180,7 @@ def test_daily_cycle_end_to_end(tmp_path, monkeypatch, synth_prices, synth_macro
     assert Path(root / "ledger/predictions.csv").exists()
 
 
-def test_trades_live_status_waits_for_the_first_close():
+def test_trades_live_status_counts_only_live_forecasts():
     from alpha_ledger.report.trades_site import live_status
 
     preds = pd.DataFrame(
@@ -189,15 +189,10 @@ def test_trades_live_status_waits_for_the_first_close():
             "source": ["backtest", "live", "live"],
         }
     )
-    # Friday's live forecast is for Monday 21 Dec, which hasn't closed yet.
-    before = live_status(preds, pd.Timestamp("2026-12-18"))
-    assert before == {"live_days": 1, "live_scored_days": 0, "first_live": "2026-12-21"}
-    # Once Monday's close is in the data, that forecast counts as scored.
-    after = live_status(preds, pd.Timestamp("2026-12-21"))
-    assert after["live_scored_days"] == 1
-    assert after["first_live"] == "2026-12-21"
-    none = live_status(preds[preds["source"] == "backtest"], pd.Timestamp("2026-12-21"))
-    assert none == {"live_days": 0, "live_scored_days": 0, "first_live": None}
+    # Friday's forecast is for Monday 21 December.
+    assert live_status(preds) == {"live_days": 1, "first_live": "2026-12-21"}
+    none = live_status(preds[preds["source"] == "backtest"])
+    assert none == {"live_days": 0, "first_live": None}
 
 
 def test_trades_backtest_headline_reads_the_garch_comparison(tmp_path):
