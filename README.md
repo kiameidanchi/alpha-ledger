@@ -8,7 +8,7 @@
 <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-0072B2"></a>
 <img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-0072B2">
 <!-- LEDGER-BADGE:START -->
-<img alt="Last ledger update: 2026-12-23" src="https://img.shields.io/badge/last%20ledger%20update-2026--12--23-0072B2">
+<img alt="Last ledger update: 2026-12-24" src="https://img.shields.io/badge/last%20ledger%20update-2026--12--24-0072B2">
 <!-- LEDGER-BADGE:END -->
 
 <br>
@@ -32,7 +32,7 @@ A third question, **which stock beats the market tomorrow**, sits in between. As
 **See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks. The [research dashboard](https://kiameidanchi.github.io/alpha-ledger/) has the scoreboard, every model version and the simulated portfolio.
 
 <!-- SCOREBOARD:START -->
-*Live record: 2 trading days scored. Newest forecast: made after the close of 2026-12-23.*
+*Live record: 2 trading days scored. Newest forecast: made after the close of 2026-12-24.*
 
 *No forecast was published before the open on: 2026-12-23.*
 
