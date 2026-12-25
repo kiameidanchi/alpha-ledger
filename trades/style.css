@@ -120,11 +120,12 @@ a.tb.how { margin-right: 10px; }
 .g-up { color: var(--g-up); } .g-down { color: var(--g-down); }
 
 .layers { position: absolute; top: 10px; right: 76px; z-index: 4; display: flex; gap: 6px; }
-.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 85%, transparent); backdrop-filter: blur(6px); color: var(--muted); border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 12px; min-height: 30px; }
-.chip[aria-pressed="true"] { color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+/* Browsers from before 2023 don't know color-mix, so a plain colour comes first. */
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); background: color-mix(in srgb, var(--panel) 85%, transparent); backdrop-filter: blur(6px); color: var(--muted); border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 12px; min-height: 30px; }
+.chip[aria-pressed="true"] { color: var(--text); border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .sw.ghost { border: 1.5px solid var(--g-up); }
-.sw.cone { background: color-mix(in srgb, var(--cone) 55%, transparent); }
+.sw.cone { background: var(--cone); background: color-mix(in srgb, var(--cone) 55%, transparent); }
 .sw.conf { background: linear-gradient(90deg, var(--up) 50%, var(--down) 50%); }
 
 .note { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 3; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; color: var(--muted); font-size: 12px; max-width: 90%; text-align: center; }
@@ -146,8 +147,8 @@ a.tb.how { margin-right: 10px; }
 .meter-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--faint); }
 .range-bar { position: relative; height: 26px; margin-top: 10px; }
 .range-bar .r2, .range-bar .r1 { position: absolute; top: 8px; height: 10px; border-radius: 5px; }
-.range-bar .r2 { background: color-mix(in srgb, var(--cone) 22%, transparent); left: 0; right: 0; }
-.range-bar .r1 { background: color-mix(in srgb, var(--cone) 50%, transparent); left: 25%; right: 25%; }
+.range-bar .r2 { background: var(--line); background: color-mix(in srgb, var(--cone) 22%, transparent); left: 0; right: 0; }
+.range-bar .r1 { background: var(--cone); background: color-mix(in srgb, var(--cone) 50%, transparent); left: 25%; right: 25%; }
 .range-bar .mid { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 2px; background: var(--text); border-radius: 1px; }
 .range-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
 
@@ -271,7 +272,7 @@ body[data-mode="board"] :is(.frames, .ranges), body[data-mode="record"] :is(.fra
   .layers { top: 6px; right: 8px; left: 8px; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
   .layers::-webkit-scrollbar { display: none; }
   .layers .chip { flex: 0 0 auto; }
-  .legend { top: 50px; left: 8px; font-size: 12px; line-height: 1.55; max-width: calc(100% - 84px); padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 80%, transparent); text-shadow: none; }
+  .legend { top: 50px; left: 8px; font-size: 12px; line-height: 1.55; max-width: calc(100% - 84px); padding: 4px 8px; border-radius: 8px; background: var(--bg); background: color-mix(in srgb, var(--bg) 80%, transparent); text-shadow: none; }
   .legend .vd { display: none; }
   .legend .sym { margin-right: 1px; }
   .legend .k { margin-left: 3px; }
