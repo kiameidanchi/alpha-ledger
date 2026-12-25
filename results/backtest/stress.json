@@ -6,6 +6,10 @@
       "qlike_ensemble": 0.3966451385397412,
       "log_har_vs_garch": -0.10381771376883409,
       "ensemble_vs_log_har": -0.14831936222504405,
+      "ensemble_vs_log_har_by_half": [
+        -0.15778072143352884,
+        -0.1376752617610727
+      ],
       "dm_t": -10.1084633917452,
       "days": 3447
     },
@@ -14,6 +18,10 @@
       "qlike_ensemble": 0.28801353766417365,
       "log_har_vs_garch": -0.10800078585640738,
       "ensemble_vs_log_har": -0.09838816519191018,
+      "ensemble_vs_log_har_by_half": [
+        -0.08908594210819287,
+        -0.11014345792405578
+      ],
       "dm_t": -5.574438714570648,
       "days": 3443
     }
@@ -21,7 +29,25 @@
   "ranking": {
     "annual_before_costs": 0.14625520155002647,
     "traded_per_day": 1.9043528728961117,
-    "break_even_cost_per_trade": 0.0003047637820642172
+    "break_even_cost_per_trade": 0.0003047637820642172,
+    "by_half": [
+      {
+        "from": "2013-04-08",
+        "to": "2020-02-07",
+        "days": 1723,
+        "ic": 0.03670623897759189,
+        "ic_t": 6.424226721488225,
+        "annual_before_costs": 0.25280037537231764
+      },
+      {
+        "from": "2020-02-10",
+        "to": "2026-12-17",
+        "days": 1724,
+        "ic": 0.008972417449230356,
+        "ic_t": 1.39714240509167,
+        "annual_before_costs": 0.03977182887264391
+      }
+    ]
   },
   "live_days_needed": {
     "volatility_vs_garch": {
@@ -35,6 +61,10 @@
     "ranking": {
       "even_chance": 472,
       "80_percent": 963
+    },
+    "ranking_as_in_second_half": {
+      "even_chance": 3393,
+      "80_percent": 6933
     }
   }
 }

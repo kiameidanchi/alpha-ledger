@@ -7,7 +7,13 @@ import pandas as pd
 import pytest
 
 from alpha_ledger.validation.splits import walk_forward
-from alpha_ledger.validation.stress import INPUTS, days_needed, log_har, ranking_costs
+from alpha_ledger.validation.stress import (
+    INPUTS,
+    days_needed,
+    log_har,
+    ranking_by_half,
+    ranking_costs,
+)
 
 
 @pytest.fixture
@@ -66,6 +72,28 @@ def test_ranking_costs_by_hand():
     assert out["annual_before_costs"] == pytest.approx(0.01 * 252)
     assert out["traded_per_day"] == pytest.approx(4)
     assert out["break_even_cost_per_trade"] == pytest.approx(0.0025)
+
+
+def test_a_signal_that_faded_shows_in_the_second_half():
+    days = pd.bdate_range("2024-01-01", periods=81)
+    rng = np.random.default_rng(3)
+    both = pd.DataFrame(
+        {
+            "date": np.repeat(days, 6),
+            "ticker": list("ABCDEF") * 81,
+            "task": "relative",
+            "model": "ensemble",
+            "pred": np.concatenate([rng.permutation(6) for _ in days]),
+        }
+    )
+    right = both["date"] < days[40]  # right every day in the first half, then always wrong
+    both["y_ret"] = np.log1p(np.where(right, 1, -1) * both["pred"] / 100)
+    early, late = ranking_by_half(both, both.drop(columns="y_ret"), k=1)
+    assert (early["days"], late["days"]) == (40, 41)
+    assert (early["from"], late["from"]) == (str(days[0].date()), str(days[40].date()))
+    assert early["ic"] == pytest.approx(1) and late["ic"] == pytest.approx(-1)
+    assert early["annual_before_costs"] == pytest.approx(0.05 * 252)
+    assert late["annual_before_costs"] == pytest.approx(-0.05 * 252)
 
 
 def test_a_weaker_edge_needs_more_patience():
