@@ -32,16 +32,16 @@ A third question, **which stock beats the market tomorrow**, sits in between. As
 **See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks. The [Track record](https://kiameidanchi.com/trades/#record) tab has the simulated portfolio and every model tried, including the ones that failed.
 
 <!-- SCOREBOARD:START -->
-*Live record: 2 trading days scored. Newest forecast: made after the close of 2026-12-24.*
+*Live record: 3 trading days scored. Newest forecast: made after the close of 2026-12-24.*
 
 *No forecast was published before the open on: 2026-12-23.*
 
 | Target | Model | Live days | Live | Reference, same days | Backtest |
 |:--|:--|--:|--:|--:|--:|
-| Next-day direction, accuracy | Ensemble (shadow) | 2 | 71.4% | 71.4% (Momentum) | 52.8% |
-| Next-day volatility, QLIKE | Ensemble | 2 | 0.261 | 0.345 (GARCH(1,1)) | 0.397 |
+| Next-day direction, accuracy | Ensemble (shadow) | 3 | 77.8% | 77.8% (Momentum) | 52.8% |
+| Next-day volatility, QLIKE | Ensemble | 3 | 0.345 | 0.594 (GARCH(1,1)) | 0.397 |
 | 5-day volatility, QLIKE | Ensemble | 0 | pending | pending (GARCH(1,1)) | 0.288 |
-| Beats the market (v2), accuracy | Ensemble (shadow) | 2 | 67.5% | 32.5% (Coin flip) | 50.5% |
+| Beats the market (v2), accuracy | Ensemble (shadow) | 3 | 61.7% | 38.3% (Coin flip) | 50.5% |
 
 Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its calls are still logged before the open, in a separate ledger, but it doesn't count as live.
 
@@ -50,25 +50,25 @@ Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its ca
 
 | Target | Model | Since | Days | Live | Reference, same days | Backtest |
 |:--|:--|:--|--:|--:|--:|--:|
-| Next-day direction | Always up v1 | 2026-12-21 | 2 | 71.4% | 71.4% | 52.9% |
-| Next-day direction | Historical up-rate v1 | 2026-12-21 | 2 | 71.4% | 71.4% | 52.5% |
-| Next-day direction | Momentum v1 | 2026-12-21 | 2 | 71.4% | 71.4% | 52.9% |
-| Next-day volatility | EGARCH v1 | 2026-12-21 | 2 | 0.335 | 0.345 | 0.509 |
-| Next-day volatility | Ensemble v1 | 2026-12-21 | 2 | 0.261 | 0.345 | 0.397 |
-| Next-day volatility | EWMA v1 | 2026-12-21 | 2 | 0.334 | 0.345 | 0.557 |
-| Next-day volatility | GARCH(1,1) v1 | 2026-12-21 | 2 | 0.345 | 0.345 | 0.520 |
-| Next-day volatility | LightGBM v1 | 2026-12-21 | 2 | 0.246 | 0.345 | 0.397 |
-| Next-day volatility | Ridge v1 | 2026-12-21 | 2 | 0.282 | 0.345 | 0.430 |
-| Next-day volatility | Yesterday's vol v1 | 2026-12-21 | 2 | 0.420 | 0.345 | 0.763 |
+| Next-day direction | Always up v1 | 2026-12-21 | 3 | 77.8% | 77.8% | 52.9% |
+| Next-day direction | Historical up-rate v1 | 2026-12-21 | 3 | 77.8% | 77.8% | 52.5% |
+| Next-day direction | Momentum v1 | 2026-12-21 | 3 | 77.8% | 77.8% | 52.9% |
+| Next-day volatility | EGARCH v1 | 2026-12-21 | 3 | 0.575 | 0.594 | 0.509 |
+| Next-day volatility | Ensemble v1 | 2026-12-21 | 3 | 0.345 | 0.594 | 0.397 |
+| Next-day volatility | EWMA v1 | 2026-12-21 | 3 | 0.570 | 0.594 | 0.557 |
+| Next-day volatility | GARCH(1,1) v1 | 2026-12-21 | 3 | 0.594 | 0.594 | 0.520 |
+| Next-day volatility | LightGBM v1 | 2026-12-21 | 3 | 0.330 | 0.594 | 0.397 |
+| Next-day volatility | Ridge v1 | 2026-12-21 | 3 | 0.341 | 0.594 | 0.430 |
+| Next-day volatility | Yesterday's vol v1 | 2026-12-21 | 3 | 0.365 | 0.594 | 0.763 |
 | 5-day volatility | Ensemble v1 | 2026-12-21 | 0 | pending | pending | 0.288 |
 | 5-day volatility | EWMA v1 | 2026-12-21 | 0 | pending | pending | 0.399 |
 | 5-day volatility | GARCH(1,1) v1 | 2026-12-21 | 0 | pending | pending | 0.358 |
 | 5-day volatility | LightGBM v1 | 2026-12-21 | 0 | pending | pending | 0.292 |
 | 5-day volatility | Ridge v1 | 2026-12-21 | 0 | pending | pending | 0.305 |
 | 5-day volatility | Yesterday's vol v1 | 2026-12-21 | 0 | pending | pending | 0.775 |
-| Beats the market (v2) | Coin flip v1 | 2026-12-21 | 2 | 32.5% | 32.5% | 49.8% |
-| Beats the market (v2) | Historical up-rate v1 | 2026-12-21 | 2 | 42.5% | 32.5% | 50.7% |
-| Beats the market (v2) | Momentum v1 | 2026-12-21 | 2 | 55.0% | 32.5% | 49.7% |
+| Beats the market (v2) | Coin flip v1 | 2026-12-21 | 3 | 38.3% | 38.3% | 49.8% |
+| Beats the market (v2) | Historical up-rate v1 | 2026-12-21 | 3 | 48.3% | 38.3% | 50.7% |
+| Beats the market (v2) | Momentum v1 | 2026-12-21 | 3 | 55.0% | 38.3% | 49.7% |
 
 </details>
 
