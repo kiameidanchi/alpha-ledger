@@ -8,7 +8,7 @@
 <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-0072B2"></a>
 <img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-0072B2">
 <!-- LEDGER-BADGE:START -->
-<img alt="Last ledger update: 2026-12-28" src="https://img.shields.io/badge/last%20ledger%20update-2026--12--28-0072B2">
+<img alt="Last ledger update: 2026-12-29" src="https://img.shields.io/badge/last%20ledger%20update-2026--12--29-0072B2">
 <!-- LEDGER-BADGE:END -->
 
 <br>
@@ -32,7 +32,7 @@ A third question, **which stock beats the market tomorrow**, sits in between. As
 **See it live:** [kiameidanchi.com/trades](https://kiameidanchi.com/trades) draws every forecast as a ghost candle over the real one, with a five-day range cone and a daily leaderboard of the 20 stocks. The [Track record](https://kiameidanchi.com/trades/#record) tab has the simulated portfolio and every model tried, including the ones that failed.
 
 <!-- SCOREBOARD:START -->
-*Live record: 4 trading days scored. Newest forecast: made after the close of 2026-12-28.*
+*Live record: 4 trading days scored. Newest forecast: made after the close of 2026-12-29.*
 
 *No forecast was published before the open on: 2026-12-23.*
 
@@ -72,7 +72,7 @@ Lower QLIKE is better. *Shadow* means the model failed the backtest gate: its ca
 
 </details>
 
-**Simulated portfolio, live:** 1.3% against SPY's 1.0% since the first live trade.
+**Simulated portfolio, live:** 1.2% against SPY's 0.7% since the first live trade.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="results/figures/live-by-version-dark.png"><img alt="Direction accuracy by model version, backtest then live" src="results/figures/live-by-version-light.png" width="100%"></picture>
 
